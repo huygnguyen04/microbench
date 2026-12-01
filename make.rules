@@ -8,6 +8,13 @@ MAGIC?=-DMAGIC
 #-fno-tree-vectorize 
 CFLAGS+=${OPT} ${MAGIC} -I../
 
+# ARM64 (the M1): keep loop() inside the ROI. gcc otherwise infers that a loop() which
+# touches no memory has no side effects, and moves the call past ROI_END() (seen in ED1:
+# the counters saw 19 instructions instead of 4096 divisions).
+ifeq ($(shell uname -m),aarch64)
+CFLAGS+=-fno-ipa-pure-const
+endif
+
 
 all: bench
 

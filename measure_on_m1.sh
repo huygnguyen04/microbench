@@ -23,8 +23,16 @@ trap 'ssh -o BatchMode=yes "$HOST" "rm -rf $REMOTE" || echo "could not delete $H
 
 tar --exclude=.git --exclude=results --exclude='*/bench' --exclude='*/randArr.h' -cf - . \
   | ssh -o BatchMode=yes "$HOST" "tar -xf - -C $REMOTE"
-ssh -o BatchMode=yes "$HOST" "cd $REMOTE && bash ./run_m1.sh $DIR $REPS"
+rm -f "results/$DIR.json" "results/$DIR.loop.s"     # never leave an older result looking new
+status=0
+ssh -o BatchMode=yes "$HOST" "cd $REMOTE && bash ./run_m1.sh $DIR $REPS" || status=$?
 
+# Copy back whatever exists, even after a failure: the disassembly helps find the cause.
 mkdir -p results
-ssh -o BatchMode=yes "$HOST" "cd $REMOTE && tar -cf - results/$DIR.json results/$DIR.loop.s" | tar -xf -
-echo "saved results/$DIR.json and results/$DIR.loop.s"
+ssh -o BatchMode=yes "$HOST" "cd $REMOTE && tar -cf - --ignore-failed-read results/$DIR.json results/$DIR.loop.s 2>/dev/null" \
+  | tar -xf - 2>/dev/null || true
+for f in "results/$DIR.json" "results/$DIR.loop.s"; do [ -f "$f" ] && echo "saved $f"; done
+if [ "$status" -ne 0 ]; then
+  echo "run_m1.sh failed on the M1 (exit $status); results/$DIR.json was not written" >&2
+  exit "$status"
+fi

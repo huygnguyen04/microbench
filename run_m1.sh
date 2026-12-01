@@ -26,15 +26,20 @@ fi
 
 # Two counter groups of at most 4 events, so the kernel never multiplexes them:
 #   0x02 cycles, 0x8c instructions, 0x8d branches, 0xcb branch mispredicts, 0xbf L1D load misses
-GROUPS=("0x02,0x8c,0x8d,0xcb" "0x02,0x8c,0xbf")
+EVGROUPS=("0x02,0x8c,0x8d,0xcb" "0x02,0x8c,0xbf")
 
 mkdir -p results
 (cd "$DIR" && make -s clean && make -s)
-objdump -d --no-show-raw-insn --disassemble=loop "$DIR/bench" | sed -n '/<loop>:/,$p' > "results/$DIR.loop.s"
+{
+  objdump -d --no-show-raw-insn --disassemble=loop "$DIR/bench" | sed -n '/<loop>:/,$p'
+  echo
+  echo "== calls in main(), in order: loop must sit between m1_roi_begin and __ioctl =="
+  objdump -d --no-show-raw-insn --disassemble=main "$DIR/bench" | grep -E '\sbl\s' | sed 's/^ *[0-9a-f]*:\s*//'
+} > "results/$DIR.loop.s"
 
 RAW=$(mktemp)
 trap 'rm -f "$RAW"' EXIT
-for g in "${GROUPS[@]}"; do
+for g in "${EVGROUPS[@]}"; do
   for ((r = 0; r < REPS; r++)); do
     line=$(cd "$DIR" && M1ROI_EVENTS="$g" taskset -c "$CPU" ./bench | grep '^M1ROI ' || true)
     [ -n "$line" ] || { echo "$DIR: no M1ROI line (did the ROI run?)" >&2; exit 3; }
@@ -62,6 +67,16 @@ for ln in open(raw):
         name = NAMES.get(ev, ev)
         if owner.setdefault(name, g) == g:
             runs.setdefault(name, []).append(n)
+# Refuse to save a results file that cannot be trusted.
+want_cpu = int(os.environ.get('M1_CPU', '7'))
+problems = [f'missing event {n} (got {sorted(runs)})' for n in NAMES.values()
+            if len(runs.get(n, [])) != reps]
+if cpus != {want_cpu}:
+    problems.append(f'ran on CPUs {sorted(cpus)}, expected [{want_cpu}]')
+if mux:
+    problems.append('a counter group was multiplexed')
+if problems:
+    sys.exit(f'{d}: not saving results: ' + '; '.join(problems))
 def sh(cmd):
     try:
         return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout.strip()
