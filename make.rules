@@ -1,6 +1,7 @@
 include ../make.config
 
 CC?=gcc
+PY?=python3
 OPT?=-O3
 MAGIC?=-DMAGIC
 

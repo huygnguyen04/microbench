@@ -1,0 +1,91 @@
+#!/bin/bash
+# Build one benchmark directory and measure its ROI on the M1. Runs ON the M1 (Asahi Linux).
+#
+#   ./run_m1.sh ED1        # 5 runs per counter group (default)
+#   ./run_m1.sh ED1 9      # 9 runs per counter group
+#
+# Writes results/<DIR>.json (counter medians and every run) and results/<DIR>.loop.s
+# (disassembly of the benchmark's loop() function, to check what gcc kept).
+# Pinned to Firestorm CPU 7 and run under the m1lab runner lock, so it never overlaps
+# a queued m1lab job. From another machine, use measure_on_m1.sh instead.
+set -euo pipefail
+
+DIR=${1:?usage: ./run_m1.sh DIR [REPS]}
+DIR=${DIR%/}
+REPS=${2:-5}
+CPU=${M1_CPU:-7}
+LOCK=/var/lib/m1lab/runner.lock
+
+cd "$(dirname "$0")"
+[ -f "$DIR/bench.c" ] || { echo "no $DIR/bench.c" >&2; exit 2; }
+
+# Take the lock once for the whole measurement (re-run this script under flock).
+if [ -z "${M1ROI_LOCKED:-}" ] && [ -e "$LOCK" ]; then
+  M1ROI_LOCKED=1 exec flock "$LOCK" "$0" "$@"
+fi
+
+# Two counter groups of at most 4 events, so the kernel never multiplexes them:
+#   0x02 cycles, 0x8c instructions, 0x8d branches, 0xcb branch mispredicts, 0xbf L1D load misses
+GROUPS=("0x02,0x8c,0x8d,0xcb" "0x02,0x8c,0xbf")
+
+mkdir -p results
+(cd "$DIR" && make -s clean && make -s)
+objdump -d --no-show-raw-insn --disassemble=loop "$DIR/bench" | sed -n '/<loop>:/,$p' > "results/$DIR.loop.s"
+
+RAW=$(mktemp)
+trap 'rm -f "$RAW"' EXIT
+for g in "${GROUPS[@]}"; do
+  for ((r = 0; r < REPS; r++)); do
+    line=$(cd "$DIR" && M1ROI_EVENTS="$g" taskset -c "$CPU" ./bench | grep '^M1ROI ' || true)
+    [ -n "$line" ] || { echo "$DIR: no M1ROI line (did the ROI run?)" >&2; exit 3; }
+    echo "$g ${line#M1ROI }" >> "$RAW"
+  done
+done
+
+python3 - "$DIR" "$REPS" "$RAW" <<'EOF'
+import json, os, platform, statistics, subprocess, sys
+d, reps, raw = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+NAMES = {'0x02': 'cycles', '0x8c': 'instructions', '0x8d': 'branches',
+         '0xcb': 'branch_mispredicts', '0xbf': 'l1d_load_misses'}
+runs = {}            # event name -> counts, one per run
+owner = {}           # event name -> the group it is taken from (cycles, instructions: the first)
+cpus, mux = set(), False
+groups = []
+for ln in open(raw):
+    g, js = ln.split(' ', 1)
+    r = json.loads(js)
+    cpus.add(r['cpu'])
+    mux |= bool(r['multiplexed'])
+    if g not in groups:
+        groups.append(g)
+    for ev, n in r['events'].items():
+        name = NAMES.get(ev, ev)
+        if owner.setdefault(name, g) == g:
+            runs.setdefault(name, []).append(n)
+def sh(cmd):
+    try:
+        return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout.strip()
+    except Exception:
+        return None
+freq = sh("cat /sys/devices/system/cpu/cpu%s/cpufreq/scaling_cur_freq" % os.environ.get('M1_CPU', '7'))
+out = {
+    'dir': d,
+    'desc': open(os.path.join(d, 'desc.txt')).read().strip(),
+    'machine': {'host': platform.node(), 'kernel': platform.release(), 'cpus': sorted(cpus),
+                'cpu_khz': int(freq) if freq and freq.isdigit() else None,
+                'gcc': sh("gcc --version | head -1")},
+    'build': 'make (make.rules: -O3 -DMAGIC --static --std=c99); ROI via m1_roi.h',
+    'reps': reps,
+    'counter_groups': groups,
+    'multiplexed': mux,
+    'median': {k: statistics.median(v) for k, v in runs.items()},
+    'runs': runs,
+}
+with open(os.path.join('results', d + '.json'), 'w') as f:
+    json.dump(out, f, indent=1)
+    f.write('\n')
+m = out['median']
+print(f"{d}: cycles {m['cycles']:.0f}  instructions {m['instructions']:.0f}  IPC {m['instructions'] / m['cycles']:.2f}"
+      f"  branches {m.get('branches', 0):.0f}  mispredicts {m.get('branch_mispredicts', 0):.0f}"
+      f"  L1D load misses {m.get('l1d_load_misses', 0):.0f}  (cpu {sorted(cpus)}, multiplexed {mux})")
+EOF

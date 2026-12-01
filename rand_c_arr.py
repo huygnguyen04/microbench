@@ -1,4 +1,4 @@
-#!/bin/python
+#!/usr/bin/env python3
 
 import random
 import argparse
@@ -11,8 +11,11 @@ parser.add_argument('-d', '--data_type', default='not_set')
 parser.add_argument('--non_random',action='store_true')
 parser.add_argument('-o','--output', default='randArr.h')
 parser.add_argument('-n','--name', default='randArr')
+parser.add_argument('-s','--seed', default=1, type=int,
+                    help='Random seed, so every build gets the same array (results are comparable)')
 
 args = parser.parse_args()
+random.seed(args.seed)
 
 if args.data_type=='not_set':
   if args.range==2:
@@ -43,5 +46,6 @@ for i in range(0,args.len):
       out_file.write("\n")
 
 
-out_file.write("};")
+out_file.write("};\n")
+out_file.close()
 

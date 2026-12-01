@@ -1,7 +1,16 @@
 #ifndef COMMON_H
 #define COMMON_H
 
-#ifdef FF //Ignore this.
+#if defined(__aarch64__) && defined(__linux__) && !defined(FF)
+// ARM64 Linux (the Apple M1 under Asahi): count hardware events around the ROI.
+// The x86 MAGIC markers below cannot be assembled for ARM, so this path wins on ARM64
+// whether or not MAGIC is defined. See m1_roi.h and run_m1.sh.
+#include "m1_roi.h"
+#define ROI_BEGIN() m1_roi_begin()
+#define ROI_END() m1_roi_end()
+#define DETAILED_SIM_STOP() _exit(0)
+
+#elif defined(FF) //Ignore this.
 #include <stdlib.h>
 
 #define ROI_BEGIN() \

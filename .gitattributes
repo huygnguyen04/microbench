@@ -1,0 +1,3 @@
+# Keep LF everywhere: the suite builds and runs on Linux (the M1 under Asahi), even when
+# the checkout is on Windows.
+* text=auto eol=lf

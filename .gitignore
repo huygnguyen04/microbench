@@ -1,1 +1,5 @@
 make.config
+
+# build outputs
+*/bench
+*/randArr.h

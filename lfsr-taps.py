@@ -1,9 +1,9 @@
-#!/bin/python
+#!/usr/bin/env python3
 
 import math
 
 count=5
-print "bits  #Elements    #HEX_VAL   Taps"
+print("bits  #Elements    #HEX_VAL   Taps")
 
 for i in [
 [5,4,3,2],    \
@@ -75,7 +75,7 @@ for i in [
   for j in i:
     val+=int(math.pow(2,j-1))
   
-  print "%5d"%count + " " + "%11d"%int(math.pow(2,count)) + " " +  format(val, '#10X')+ " " + str(i)
+  print("%5d"%count + " " + "%11d"%int(math.pow(2,count)) + " " +  format(val, '#10X')+ " " + str(i))
 
 
   count+=1
