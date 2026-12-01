@@ -17,9 +17,9 @@ Steps:
 2. Run ./measure_on_m1.sh {DIR}. If it does not build or run on ARM64, fix the cause inside {DIR} only, with the smallest change that keeps what the benchmark measures (for example x86 inline assembly, x86-only headers, or missing includes). Never change the loop's work, sizes, iteration counts or data to make a number look right.
 3. Check results/{DIR}.loop.s:
    a. In the "calls in main()" list, loop (or the function the ROI measures) must come after m1_roi_begin and before __ioctl. If not, the measurement is outside the ROI: report it.
-   b. Does the compiled loop still do what desc.txt says? Look for loops that gcc removed, folded into a constant, or vectorized when the test is about scalar behavior, and for branches that gcc turned into branch-free code (csel, csinc, cset) when the test is about branches. If the compiler defeated the test, fix it in {DIR}/bench.c only, in a way that restores the intended test (for example a volatile or an opaque input), never by changing what is measured. Then measure again.
+   b. Does the compiled loop still do what desc.txt says? Look for loops that gcc removed, folded into a constant, or vectorized when the test is about scalar behavior, and for branches that gcc turned into branch-free code (csel, csinc, cset) when the test is about branches. If the compiler defeated the test, fix it inside {DIR} (bench.c, or a compiler flag in {DIR}/Makefile), in a way that restores the intended test, never by changing what is measured. For a branch turned into csel, use the fix already used in CCh/bench.c: an empty `__asm__ __volatile__("");` at the start of one arm of the if, with the same comment. Then measure again.
 4. Compare the measured medians in results/{DIR}.json with your expectation from step 1.
-5. Finish results/{DIR}.notes.md. It has exactly these sections, in this order:
+5. Finish results/{DIR}.notes.md. It has no title line, only these sections, in this order (short explanation bullets under the table are fine):
    ## Benchmark   (one line: what it tests, from desc.txt)
    ## Expected (written before measuring)   (from step 1, unchanged)
    ## Changes     (every change you made in {DIR} and why, or "none")
