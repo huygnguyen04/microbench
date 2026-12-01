@@ -12,6 +12,10 @@ int loop(int zero) {
   for(iter=0; iter < ITERS; ++iter) {
     for(i=0; i < STEP + zero; i+=1) {
       if(randArr[i])  {
+        // Empty volatile asm (emits no instruction): stops gcc -O3 from turning this
+        // data-dependent branch into a branch-free csel (seen on ARM64), which would
+        // remove the unpredictable branch this benchmark is meant to test.
+        __asm__ __volatile__("");
         t+=3+3*t;
       } else {
         t-=1-5*t;
