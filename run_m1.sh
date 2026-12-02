@@ -39,7 +39,7 @@ mkdir -p results
 {
   objdump -d --no-show-raw-insn --disassemble=loop "$DIR/bench" | sed -n '/<loop>:/,$p'
   echo
-  echo "== calls in main(), in order: the counted loop comes right after two __ioctl (reset, start) and before one __ioctl (stop); a loop between _setjmp and __libc_longjmp is the uncounted warm-up pass =="
+  echo "== calls in main(), in order: the counted loop comes right after two __ioctl (reset, start) and before one __ioctl (stop); a copy of loop between _setjmp and __libc_longjmp may or may not appear, both are fine =="
   objdump -d --no-show-raw-insn --disassemble=main "$DIR/bench" | grep -E '\sbl\s' | sed 's/^ *[0-9a-f]*:\s*//'
 } > "results/$DIR.loop.s"
 
