@@ -36,6 +36,8 @@ EVGROUPS=("0x02,0x8c,0x8d,0xcb" "0x02,0x8c,0xbf")
 
 mkdir -p results
 (cd "$DIR" && make -s clean && make -s)
+# The exact compile line (with any per-directory flags), recorded in the JSON.
+export M1_BUILD_CMD=$(cd "$DIR" && make -n -B bench | grep -- '-o bench' | tail -1)
 {
   objdump -d --no-show-raw-insn --disassemble=loop "$DIR/bench" | sed -n '/<loop>:/,$p'
   echo
@@ -98,7 +100,7 @@ out = {
     'machine': {'host': platform.node(), 'kernel': platform.release(), 'cpus': sorted(cpus),
                 'cpu_khz': int(freq) if freq and freq.isdigit() else None,
                 'gcc': sh("gcc --version | head -1")},
-    'build': 'make (make.rules: -O3 -DMAGIC --static --std=c99); ROI via m1_roi.h',
+    'build': os.environ.get('M1_BUILD_CMD') or 'make (see make.rules)',
     'reps': reps,
     'warmup': warmup,
     'counter_groups': groups,
