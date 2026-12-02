@@ -1,0 +1,65 @@
+{
+ "dir": "DP1f",
+ "desc": "Simple Data Parallel Loop -- Float Arithmetic",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O2 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 0,
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "multiplexed": false,
+ "median": {
+  "cycles": 21801,
+  "instructions": 147504,
+  "branches": 16392,
+  "branch_mispredicts": 3,
+  "l1d_load_misses": 661
+ },
+ "runs": {
+  "cycles": [
+   22416,
+   22051,
+   20238,
+   20312,
+   21801
+  ],
+  "instructions": [
+   147504,
+   147504,
+   147504,
+   147504,
+   147504
+  ],
+  "branches": [
+   16392,
+   16392,
+   16392,
+   16392,
+   16392
+  ],
+  "branch_mispredicts": [
+   5,
+   5,
+   3,
+   3,
+   3
+  ],
+  "l1d_load_misses": [
+   922,
+   661,
+   397,
+   657,
+   810
+  ]
+ }
+}
