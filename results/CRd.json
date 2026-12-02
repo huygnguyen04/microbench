@@ -1,0 +1,65 @@
+{
+ "dir": "CRd",
+ "desc": "Recursive Control Flow -- 1000 Deep",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 0,
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "multiplexed": false,
+ "median": {
+  "cycles": 20617814,
+  "instructions": 71846733,
+  "branches": 22110869,
+  "branch_mispredicts": 110730,
+  "l1d_load_misses": 15
+ },
+ "runs": {
+  "cycles": [
+   20617814,
+   20611368,
+   20614993,
+   20629857,
+   20628010
+  ],
+  "instructions": [
+   71846733,
+   71846733,
+   71846733,
+   71846733,
+   71846733
+  ],
+  "branches": [
+   22110869,
+   22110869,
+   22110869,
+   22110869,
+   22110869
+  ],
+  "branch_mispredicts": [
+   110730,
+   109143,
+   109700,
+   111475,
+   111431
+  ],
+  "l1d_load_misses": [
+   37,
+   15,
+   9,
+   5,
+   35
+  ]
+ }
+}
