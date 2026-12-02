@@ -1,0 +1,65 @@
+{
+ "dir": "DPT",
+ "desc": "Simple Data Parallel Loop -- sin() computation",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 0,
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "multiplexed": false,
+ "median": {
+  "cycles": 28918,
+  "instructions": 180293,
+  "branches": 32778,
+  "branch_mispredicts": 5,
+  "l1d_load_misses": 9
+ },
+ "runs": {
+  "cycles": [
+   29103,
+   28918,
+   28881,
+   28872,
+   28919
+  ],
+  "instructions": [
+   180293,
+   180293,
+   180293,
+   180293,
+   180293
+  ],
+  "branches": [
+   32778,
+   32778,
+   32778,
+   32778,
+   32778
+  ],
+  "branch_mispredicts": [
+   15,
+   8,
+   5,
+   5,
+   5
+  ],
+  "l1d_load_misses": [
+   11,
+   10,
+   9,
+   9,
+   8
+  ]
+ }
+}
