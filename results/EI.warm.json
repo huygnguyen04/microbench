@@ -1,0 +1,65 @@
+{
+ "dir": "EI",
+ "desc": "Integer Execution -- 8 Independent computations per iteration",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "make (make.rules: -O3 -DMAGIC --static --std=c99); ROI via m1_roi.h",
+ "reps": 5,
+ "warmup": 1,
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "multiplexed": false,
+ "median": {
+  "cycles": 9226,
+  "instructions": 36898,
+  "branches": 4102,
+  "branch_mispredicts": 1,
+  "l1d_load_misses": 0
+ },
+ "runs": {
+  "cycles": [
+   9210,
+   9226,
+   9221,
+   9287,
+   9287
+  ],
+  "instructions": [
+   36898,
+   36898,
+   36898,
+   36898,
+   36898
+  ],
+  "branches": [
+   4102,
+   4102,
+   4102,
+   4102,
+   4102
+  ],
+  "branch_mispredicts": [
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "l1d_load_misses": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ }
+}
