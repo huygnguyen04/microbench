@@ -17,6 +17,11 @@ Random control flow: a branch on a random 0/1 byte (randArr, 16384 entries) that
 Inner loop (0x400b70-0x400ba0): `ldrb` randArr[i], computes 6t before the branch (`add w1,w0,w0,lsl #2; add w1,w0,w1`; the 0 arm then subtracts 1), then `cbnz w3` on the random byte; the taken arm does t = 4t+3 (`lsl; add`), each arm has its own i++/cmp/loop branch, so 9 instructions when the byte is 1, 8 when it is 0, and 2 branches either way.
 The counted call to `loop` comes right after the two `__ioctl` calls that reset and start the counters and before the one that stops them, so it is inside the ROI (a second copy between `_setjmp` and `__libc_longjmp` is the uncounted warm-up path). The loop's instructions are identical to the first build; only its address moved. It again tests a real data-dependent branch on random data, as desc.txt says (before the change it was branch-free `csel`).
 
+## Counters that matter
+- **branch_mispredicts (0xcb)** is the main one: the test works when it is far above zero, near 0.5 per iteration for a fair coin (65,536 per ROI). About 10 means gcc removed the branch (see Changes).
+- **branches (0x8d)**, about 2 per iteration, confirms the data-dependent branch is really in the loop. **cycles** divided by mispredicts gives the cost of each wrong guess (about 16-17 cycles here).
+- l1d_load_misses only checks that the 16 KB array stays in L1D (near 0); it is not what CCh tests.
+
 ## Expected vs measured
 Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per-iteration values are divided by 131,072 iterations. "First run" is the pilot's measurement (cold, before warm-up existed); "cold" and "warm" (1 uncounted pass first) are from the current build, warm measured first, cold right after it.
 

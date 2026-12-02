@@ -26,6 +26,7 @@ Steps:
    ## Expected (written before measuring)   (from step 1, unchanged)
    ## Changes     (every change you made in {DIR} and why, or "none")
    ## Compiled loop   (2-4 lines: what the loop does in the assembly, whether it is inside the ROI, and whether it still tests what desc.txt says)
+   ## Counters that matter   (which counters show the structure this benchmark stresses, and why: name the main one or two of the five we measure (cycles, instructions, branches, branch_mispredicts, l1d_load_misses) and what value means "the test worked"; then any event we do not measure yet that would show it better, by name only, unless its Firestorm event number is in this prompt (0xc1 = L1 dTLB misses). Never guess an event number.)
    ## Expected vs measured   (one table, rows: loop iterations, instructions, branches, mispredicts, cycles, each per iteration; L1D load misses per ROI; IPC. Columns: expected, measured cold, measured warm)
    ## Verdict   (one of: OK, OK WITH NOTES, PROBLEM; plus one or two sentences)
 6. Commit the {DIR} changes and the four results files (results/{DIR}.json, results/{DIR}.warm.json, results/{DIR}.loop.s, results/{DIR}.notes.md) to the current branch in one commit titled "{DIR}: port to ARM64 and measure on the M1". Do not push.
@@ -45,5 +46,6 @@ Done means: {DIR} builds and runs on the M1, loop is inside the ROI, results/{DI
 - Counters: two groups so the kernel never multiplexes them (`0x02,0x8c,0x8d,0xcb` and `0x02,0x8c,0xbf`). Cycles and instructions come from the first group.
 - Cold: each run is a fresh process, so caches start empty. The branch predictor is only partly cold: it keeps some of what it learned from the previous run of the same program (seen on CCh: 8,061 down to 7,071 mispredicts over 8 back-to-back runs). Warm (`5 1`): one uncounted pass of the ROI first, via setjmp/longjmp in m1_roi.h. The medians are over 5 runs per group.
 - Measured cold vs warm: MD L1D load misses 246 cold vs 0 warm; ED1 the same both ways (nothing to learn). CCh mispredicts are order-dependent: 21,678 cold (measured right after ten warm runs) vs 28,466 warm, and 42,061 in an earlier cold run, with identical instructions and branches. Branch benchmarks' mispredict counts are not yet reproducible until runs are separated by something that resets the branch predictor.
+- Which counters to measure per benchmark (Karu's third question) is answered in each notes file's "Counters that matter" section. Every run still measures the same five events, so results stay comparable across directories.
 - User-mode only (`exclude_kernel`): page faults and other kernel time inside the ROI are not counted.
 - gcc 16 `-O3` on ARM64 can defeat a test in two ways seen so far: moving a side-effect-free `loop()` out of the ROI (fixed for every directory by `-fno-ipa-pure-const` in make.rules), and turning an unpredictable `if/else` into branch-free code (each directory checks this in step 3b).
