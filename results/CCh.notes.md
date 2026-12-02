@@ -15,20 +15,22 @@ Random control flow: a branch on a random 0/1 byte (randArr, 16384 entries) that
 
 ## Compiled loop
 Inner loop (0x400b70-0x400ba0): `ldrb` randArr[i], computes 6t before the branch (`add w1,w0,w0,lsl #2; add w1,w0,w1`; the 0 arm then subtracts 1), then `cbnz w3` on the random byte; the taken arm does t = 4t+3 (`lsl; add`), each arm has its own i++/cmp/loop branch, so 9 instructions when the byte is 1, 8 when it is 0, and 2 branches either way.
-`loop` is called between `m1_roi_begin` and `__ioctl`, so it is inside the ROI. It again tests a real data-dependent branch on random data, as desc.txt says (before the change it was branch-free `csel`).
+The counted call to `loop` comes right after the two `__ioctl` calls that reset and start the counters and before the one that stops them, so it is inside the ROI (a second copy between `_setjmp` and `__libc_longjmp` is the uncounted warm-up path). The loop's instructions are identical to the first build; only its address moved. It again tests a real data-dependent branch on random data, as desc.txt says (before the change it was branch-free `csel`).
 
 ## Expected vs measured
-Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per-iteration values are divided by 131,072 iterations.
+Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per-iteration values are divided by 131,072 iterations. "First run" is the pilot's measurement (cold, before warm-up existed); "cold" and "warm" (1 uncounted pass first) are from the current build, warm measured first, cold right after it.
 
-| Metric | Expected | Measured |
-|---|---|---|
-| Loop iterations per ROI | 131,072 | 131,072 (instructions match 8 x (9 x 8155 ones + 8 x 8229 zeros) to within 66) |
-| Instructions / iteration | 6-7 | 8.50 |
-| Branches / iteration | 2-2.5 | 2.00 |
-| Mispredicts / iteration | 0.5 | 0.32 (42,061 per ROI) |
-| Cycles / iteration | 7-8 | 7.37 |
-| L1D load misses per ROI | ~128 (0-200) | 2 |
-| IPC | 0.8-1 | 1.15 |
+| Metric | Expected | First run (cold) | Measured cold | Measured warm |
+|---|---|---|---|---|
+| Loop iterations per ROI | 131,072 | 131,072 | 131,072 | 131,072 |
+| Instructions / iteration | 6-7 | 8.50 | 8.50 | 8.50 |
+| Branches / iteration | 2-2.5 | 2.00 | 2.00 | 2.00 |
+| Mispredicts / iteration | 0.5 | 0.32 (42,061 per ROI) | 0.17 (21,678) | 0.22 (28,466) |
+| Cycles / iteration | 7-8 | 7.37 | 4.79 | 5.65 |
+| L1D load misses per ROI | ~128 (0-200) | 2 | 13 | 0 |
+| IPC | 0.8-1 | 1.15 | 1.77 | 1.50 |
+
+**Mispredicts depend on what ran before.** Instructions and branches are identical in all three columns, but mispredicts range from 21,678 to 42,061. The M1's branch predictor appears to keep part of what it learned from one run to the next (same code at the same address, same data): in a separate test, 8 back-to-back runs of a 1-pass CCh fell from 8,061 to 7,071 mispredicts, and a run with different data in between raised it again. The "cold" column here ran right after ten warm runs, so its predictor was already trained, which is why it is lower than warm. Until runs are separated by something that resets the predictor, treat CCh's mispredict count as order-dependent (about 21K to 50K seen); instructions, branches and the per-pass learning (below) are reliable.
 
 Notes on the differences:
 - Instructions: gcc duplicated the i++/cmp/loop-branch into both arms and computes 6t before the branch, so 8.5 rather than 6-7; branches stay at 2.
@@ -37,4 +39,4 @@ Notes on the differences:
 - L1D: only 2 misses. The array is read sequentially (16 KB, fits in the 128 KB L1D), so the hardware prefetcher most likely hides the first-pass misses and later passes hit.
 
 ## Verdict
-OK WITH NOTES. After blocking gcc's if-conversion, the loop is a real random branch inside the ROI and branch mispredicts limit the speed (7.4 cycles/iteration, IPC 1.15); but the mispredict rate is 0.32 rather than 0.5 per iteration, most likely because the predictor partly learns the 16K-long pattern that repeats 8 times, so "impossible to predict" holds only partly on the M1.
+OK WITH NOTES. After blocking gcc's if-conversion, the loop is a real random branch inside the ROI and branch mispredicts limit the speed (7.4 cycles/iteration, IPC 1.15); but the mispredict rate is 0.32 rather than 0.5 per iteration, most likely because the predictor partly learns the 16K-long pattern that repeats 8 times, so "impossible to predict" holds only partly on the M1. Per-pass test (ITERS changed in a temporary copy): 1 pass 7,734 mispredicts, 2 passes 15,567, 4 passes 15,863, so the M1 has largely learned the pattern after two passes. Mispredict totals also depend on what ran before (see above), so they are not yet reproducible run to run.

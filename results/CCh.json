@@ -12,53 +12,54 @@
  },
  "build": "make (make.rules: -O3 -DMAGIC --static --std=c99); ROI via m1_roi.h",
  "reps": 5,
+ "warmup": 0,
  "counter_groups": [
   "0x02,0x8c,0x8d,0xcb",
   "0x02,0x8c,0xbf"
  ],
  "multiplexed": false,
  "median": {
-  "cycles": 965700,
-  "instructions": 1113882,
-  "branches": 262167,
-  "branch_mispredicts": 42061,
-  "l1d_load_misses": 2
+  "cycles": 627654,
+  "instructions": 1113873,
+  "branches": 262166,
+  "branch_mispredicts": 21678,
+  "l1d_load_misses": 13
  },
  "runs": {
   "cycles": [
-   1095098,
-   978364,
-   965700,
-   961236,
-   959239
+   679356,
+   634569,
+   627654,
+   623915,
+   621579
   ],
   "instructions": [
-   1113882,
-   1113882,
-   1113882,
-   1113882,
-   1113882
+   1113873,
+   1113873,
+   1113873,
+   1113873,
+   1113873
   ],
   "branches": [
-   262167,
-   262167,
-   262167,
-   262167,
-   262167
+   262166,
+   262166,
+   262166,
+   262166,
+   262166
   ],
   "branch_mispredicts": [
-   49852,
-   42821,
-   42061,
-   41795,
-   41681
+   24640,
+   22080,
+   21678,
+   21473,
+   21333
   ],
   "l1d_load_misses": [
-   2,
-   1,
-   1,
-   2,
-   2
+   18,
+   13,
+   13,
+   13,
+   22
   ]
  }
 }

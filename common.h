@@ -5,8 +5,9 @@
 // ARM64 Linux (the Apple M1 under Asahi): count hardware events around the ROI.
 // The x86 MAGIC markers below cannot be assembled for ARM, so this path wins on ARM64
 // whether or not MAGIC is defined. See m1_roi.h and run_m1.sh.
+// The setjmp marks where ROI_END() jumps back for each warm-up pass (M1ROI_WARMUP).
 #include "m1_roi.h"
-#define ROI_BEGIN() m1_roi_begin()
+#define ROI_BEGIN() do { setjmp(m1roi_jb); m1_roi_begin(); } while (0)
 #define ROI_END() m1_roi_end()
 #define DETAILED_SIM_STOP() _exit(0)
 

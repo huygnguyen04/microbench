@@ -12,11 +12,19 @@
  *   0xcb branch mispredicts  0xbf L1D load misses
  *   (raw numbers from the Asahi PMU driver, drivers/perf/apple_m1_cpu_pmu.c)
  *
+ * Cold or warm: the environment variable M1ROI_WARMUP (default 0) is the number of
+ * uncounted warm-up passes. With M1ROI_WARMUP=N, the code between ROI_BEGIN() and
+ * ROI_END() runs N times with the counters off (filling the caches and training the
+ * branch predictor), then once more counted. ROI_END() jumps back to ROI_BEGIN() with
+ * longjmp, so no benchmark source changes. Caution: a region that changes its own input
+ * (CRm sorts randArr in place) gets a different input on the counted pass.
+ *
  * ROI_END() prints one line to stdout:
- *   M1ROI {"cpu":7,"multiplexed":0,"events":{"0x02":12345,...}}
+ *   M1ROI {"cpu":7,"multiplexed":0,"warmup":0,"events":{"0x02":12345,...}}
  * Run the benchmark pinned to a Firestorm core (taskset -c 7); run_m1.sh does that.
  */
 #include <linux/perf_event.h>
+#include <setjmp.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,6 +40,8 @@ long syscall(long number, ...);
 
 static int m1roi_lead = -1, m1roi_nev = 0;
 static char m1roi_names[M1ROI_MAXEV][16];
+static int m1roi_warm = 0, m1roi_pass = 0;   /* warm-up passes asked for, passes done */
+static jmp_buf m1roi_jb;                     /* where ROI_END() jumps back for a warm-up pass */
 
 static void m1roi_fail(const char *what) {
   fprintf(stderr, "M1ROI error: %s\n", what);
@@ -45,7 +55,10 @@ static int m1roi_pmu_type(void) {
   return t;
 }
 
-static void m1_roi_begin(void) {
+static void m1roi_open(void) {
+  const char *w = getenv("M1ROI_WARMUP");
+  m1roi_warm = w && *w ? atoi(w) : 0;
+  if (m1roi_warm < 0) m1roi_warm = 0;
   const char *env = getenv("M1ROI_EVENTS");
   char evs[256];
   snprintf(evs, sizeof evs, "%s", env && *env ? env : "0x02,0x8c,0x8d,0xcb");
@@ -67,11 +80,21 @@ static void m1_roi_begin(void) {
     snprintf(m1roi_names[m1roi_nev++], sizeof m1roi_names[0], "%s", tok);
   }
   if (m1roi_lead < 0) m1roi_fail("M1ROI_EVENTS is empty");
+}
+
+/* Called right after ROI_BEGIN()'s setjmp, on every pass. Counts only on the last pass. */
+static void m1_roi_begin(void) {
+  if (m1roi_lead < 0) m1roi_open();
+  if (m1roi_pass < m1roi_warm) return;    /* a warm-up pass: counters stay off */
   ioctl(m1roi_lead, PERF_EVENT_IOC_RESET, PERF_IOC_FLAG_GROUP);
   ioctl(m1roi_lead, PERF_EVENT_IOC_ENABLE, PERF_IOC_FLAG_GROUP);
 }
 
 static void m1_roi_end(void) {
+  if (m1roi_pass < m1roi_warm) {          /* end of a warm-up pass: run the region again */
+    m1roi_pass++;
+    longjmp(m1roi_jb, 1);
+  }
   ioctl(m1roi_lead, PERF_EVENT_IOC_DISABLE, PERF_IOC_FLAG_GROUP);
   uint64_t buf[3 + M1ROI_MAXEV];
   if (read(m1roi_lead, buf, sizeof buf) < (ssize_t)((3 + m1roi_nev) * 8)) m1roi_fail("read failed");
@@ -79,7 +102,7 @@ static void m1_roi_end(void) {
     fprintf(stderr, "M1ROI warning: counters did not run (not on a Firestorm core? use taskset -c 7)\n");
   unsigned cpu = 0;                       /* getcpu via syscall: bench.c includes stdio.h */
   syscall(SYS_getcpu, &cpu, NULL, NULL);  /* before us, so _GNU_SOURCE would come too late */
-  printf("M1ROI {\"cpu\":%u,\"multiplexed\":%d,\"events\":{", cpu, buf[1] != buf[2]);
+  printf("M1ROI {\"cpu\":%u,\"multiplexed\":%d,\"warmup\":%d,\"events\":{", cpu, buf[1] != buf[2], m1roi_warm);
   for (int i = 0; i < m1roi_nev; i++)
     printf("%s\"%s\":%llu", i ? "," : "", m1roi_names[i], (unsigned long long)buf[3 + i]);
   printf("}}\n");
