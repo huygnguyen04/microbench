@@ -1,0 +1,2 @@
+L2 resident (depending on LFSR settings) linked list traversal
+M1 version of ML2: arr is written (memset to 0) before ROI_BEGIN() so its pages are real, not the Linux shared zero page; the walk, its 1 MB footprint and its loaded values (0) are unchanged.
