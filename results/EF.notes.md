@@ -17,8 +17,8 @@ Floating-point execution: 8 independent single-precision multiplies per iteratio
 none. EF builds and runs on ARM64 as is, and gcc 16.2 -O2 kept the loop scalar (no NEON), so the `-fno-tree-vectorize` fix used in EI was not needed.
 
 ## Compiled loop
-Inner loop (0x400c30-0x400c54): 8 independent scalar `fmul sK,sK,sC` (all 8 constants preloaded in s17-s24), then `subs w0,w0,#1` and `b.ne` back: 10 instructions and 1 branch per iteration, no loads, no vectorization, no merged chains, no folding. The 7 final `fadd`s run once after the loop.
-The counted call to `loop` comes right after the two `__ioctl` calls (reset, start) and before the stop `__ioctl`, so it is inside the ROI; there is no copy between `_setjmp` and `__libc_longjmp`. loop() takes its input by value and writes no memory, so the warm pass measures the same input as the cold one. It still tests what desc.txt says: 8 independent FP instructions per iteration.
+Inner loop (0x400c70-0x400c94): 8 independent scalar `fmul sK,sK,sC` (all 8 constants preloaded in s17-s24), then `subs w0,w0,#1` and `b.ne` back: 10 instructions and 1 branch per iteration, no loads, no vectorization, no merged chains, no folding. The 7 final `fadd`s run once after the loop.
+The counted call to `loop` comes right after the two `__ioctl` calls (reset, start) and before `m1_roi_end`, which stops the counters, so it is inside the ROI. loop() takes its input by value and writes no memory, so the warm pass measures the same input as the cold one. It still tests what desc.txt says: 8 independent FP instructions per iteration.
 
 ## Counters that matter
 - **cycles** per iteration (with **instructions**, as IPC) is the main one: the test is how fast the core completes 8 independent FP multiplies. "The test worked" means about 4 cycles per iteration (one FMUL latency, all 8 chains overlapped), versus about 32 if they were serialized or 2 if the FP pipes were the limit.
@@ -32,17 +32,19 @@ Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per it
 | Metric | Expected | Measured cold | Measured warm |
 |---|---|---|---|
 | Loop iterations per ROI | 4,096 | 4,096 | 4,096 |
-| Instructions / iteration | ~11 (10 with subs/b.ne) | 10.01 (41,018) | 10.01 (41,018) |
-| Branches / iteration | 1 | 1.00 (4,101) | 1.00 (4,101) |
-| Mispredicts / iteration | ~0 (~1 per ROI) | 0.0002 (1) | 0.0002 (1) |
-| Cycles / iteration | ~4 | 4.10 (16,775) | 4.10 (16,775) |
+| Instructions / iteration | ~11 (10 with subs/b.ne) | 10.02 (41,031) | 10.02 (41,031) |
+| Branches / iteration | 1 | 1.00 (4,103) | 1.00 (4,103) |
+| Mispredicts / iteration | ~0 (~1 per ROI) | 0.0002 (1; runs 4, 8, 1, 1, 1) | 0.0005 (2; all runs 2) |
+| Cycles / iteration | ~4 | 4.10 (16,776) | 4.04 (16,538) |
 | L1D load misses per ROI | ~0 | 0 | 0 |
-| IPC | ~2.75 | 2.45 | 2.45 |
+| IPC | ~2.75 | 2.45 | 2.48 |
 
-- Instructions: exactly the 10-instruction loop body x 4,096 plus 58 for the call, the 36-instruction constant setup, the 7 final fadds and ret, and the counter start/stop code.
-- Cycles: 4.10 per iteration, within 2.4% of the FMUL-latency bound of 4; the ~390 extra cycles per ROI are setup and pipeline fill/drain. So the core overlaps all 8 chains (2 FMULs per cycle) and the limit is FMUL latency, not the 4 FP pipes. IPC is 2.45 rather than 2.75 only because the loop has 10 instructions, not 11.
-- Subnormals: about 70 of the multiplies (roughly 10 steps in each of the 7 decaying chains) have subnormal inputs or results, and the rest mostly multiply 0 or inf. With only ~390 cycles over the bound per ROI, any subnormal penalty is at most a few cycles each, so Firestorm shows no x86-style assist cost here (an inference from cycles; no subnormal event is measured).
-- Cold vs warm: identical medians (cycles 16,539-16,967 over all 10 runs). Warm-up changes nothing because there is nothing to learn: no data in memory and one predictable loop branch. The cold runs show 3-4 mispredicts in the first two runs and 1 afterwards, consistent with the predictor keeping some state between runs.
+Re-measured after the warm-up fix in m1_roi.h (commit 81ca23c): the earlier warm run skipped the warm-up pass.
+
+- Instructions: exactly the 10-instruction loop body x 4,096 plus 71 for the call, the 36-instruction constant setup, the 7 final fadds and ret, and the counter start/stop code.
+- Cycles: 4.10 per iteration cold and 4.04 warm, within 2.4% (warm 1%) of the FMUL-latency bound of 4; the ~390 (warm ~150) extra cycles per ROI are setup and pipeline fill/drain. So the core overlaps all 8 chains (2 FMULs per cycle) and the limit is FMUL latency, not the 4 FP pipes. IPC is 2.45-2.48 rather than 2.75 only because the loop has 10 instructions, not 11.
+- Subnormals: about 70 of the multiplies (roughly 10 steps in each of the 7 decaying chains) have subnormal inputs or results, and the rest mostly multiply 0 or inf. With only ~150-390 cycles over the bound per ROI, any subnormal penalty is at most a few cycles each, so Firestorm shows no x86-style assist cost here (an inference from cycles; no subnormal event is measured).
+- Cold vs warm: warm runs take 16,538 cycles every time, the low end of the cold spread (16,565-16,776 in this cold measurement, 16,539-16,967 in the earlier ones), so warm-up saves at most ~240 cycles (0.06 per iteration); why cold runs land on two levels (about 16,570 and 16,776) is not determined. There is no data in memory to warm and one predictable loop branch. The cold runs show 4 and 8 mispredicts in the first two runs and 1 afterwards, consistent with the predictor keeping some state between runs; warm runs show 2 every time.
 
 ## Verdict
-OK. EF needed no change: gcc -O2 kept 8 independent scalar FMULs per iteration inside the ROI, and the M1 runs them at 4.10 cycles per iteration (one FMUL latency, 2 FMULs per cycle) cold and warm, as expected for 8 chains of a 4-cycle operation.
+OK. EF needed no change: gcc -O2 kept 8 independent scalar FMULs per iteration inside the ROI, and the M1 runs them at 4.10 cycles per iteration cold and 4.04 warm (one FMUL latency, 2 FMULs per cycle), as expected for 8 chains of a 4-cycle operation.

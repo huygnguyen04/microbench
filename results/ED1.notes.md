@@ -15,8 +15,8 @@ Integer execution: a dependency chain of length 1 per iteration, made of one int
 none. ED1 built and ran on ARM64 unchanged; the compiled loop already tests what desc.txt says.
 
 ## Compiled loop
-Inner loop (0x400c00-0x400c0c): `add w1,w1,#1` (i++), `sdiv w0,w0,w2` (t1 = t1/(zero+1), divisor hoisted into w2 before the loop), `cmp w1,#4096`, `b.ne` back: 4 instructions and 1 branch per iteration, each `sdiv` reading the previous one's result.
-The counted call to `loop` comes right after the two `__ioctl` calls (reset, start) and before the one that stops the counters, so it is inside the ROI. Here `loop` appears only once in main's call list, with no copy between `_setjmp` and `__libc_longjmp` (m1_roi.h's ROI_END() longjmps back to ROI_BEGIN(), so the warm-up pass runs the same `bl loop`; here gcc did not duplicate it. The warm JSON records warmup = 1).
+Inner loop (0x400c40-0x400c4c): `add w1,w1,#1` (i++), `sdiv w0,w0,w2` (t1 = t1/(zero+1), divisor hoisted into w2 before the loop), `cmp w1,#4096`, `b.ne` back: 4 instructions and 1 branch per iteration, each `sdiv` reading the previous one's result.
+The counted call to `loop` comes right after the two `__ioctl` calls (reset, start) and before `m1_roi_end`, which stops the counters, so it is inside the ROI. `loop` appears once in main's call list: m1_roi.h's ROI_END() longjmps back to ROI_BEGIN(), so the warm-up pass runs the same `bl loop`.
 No folding, vectorization or if-conversion: it is still a length-1 chain of integer divisions. loop() takes its input by value and writes no memory, so the warm pass measures the same input as the cold one.
 
 ## Counters that matter
@@ -32,16 +32,18 @@ Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per-it
 | Metric | Expected | Measured cold | Measured warm |
 |---|---|---|---|
 | Loop iterations per ROI | 4,096 | 4,096 | 4,096 |
-| Instructions / iteration | 3-4 | 4.01 (16,406) | 4.01 (16,406) |
-| Branches / iteration | 1 | 1.00 (4,103) | 1.00 (4,103) |
-| Mispredicts / iteration | ~0 (~1 per ROI) | 0.0002 (1) | 0.0002 (1) |
-| Cycles / iteration | 7-9 | 7.01 (28,725) | 7.01 (28,727) |
+| Instructions / iteration | 3-4 | 4.01 (16,419) | 4.01 (16,419) |
+| Branches / iteration | 1 | 1.00 (4,105) | 1.00 (4,105) |
+| Mispredicts / iteration | ~0 (~1 per ROI) | 0.0002 (1; runs 3, 1, 1, 1, 1) | 0.0005 (2; runs 1, 2, 2, 2, 2) |
+| Cycles / iteration | 7-9 | 7.01 (28,712) | 7.01 (28,712) |
 | L1D load misses per ROI | ~0 | 0 | 0 |
 | IPC | 0.4-0.5 | 0.57 | 0.57 |
 
-- Instructions: 4 per iteration as expected (gcc kept an up-counter, so `add`/`cmp`/`b.ne` rather than `subs`/`b.ne`); the extra ~22 instructions and 7 branches are the call, the loop prologue and the counter start/stop code.
+Re-measured after the warm-up fix in m1_roi.h (commit 81ca23c): the earlier warm run skipped the warm-up pass.
+
+- Instructions: 4 per iteration as expected (gcc kept an up-counter, so `add`/`cmp`/`b.ne` rather than `subs`/`b.ne`); the extra ~35 instructions and 9 branches are the call, the loop prologue and the counter start/stop code.
 - Cycles: 7.01 per iteration, the low end of the expected 7-9, so the 32-bit `sdiv` latency on Firestorm is 7 cycles for these operands. The 3 loop-control instructions fully overlap with the division. IPC is 0.57 rather than 0.4-0.5 only because there are 4 instructions per 7-cycle iteration, not 3.
-- Cold vs warm: identical within 2 cycles. Warm-up changes nothing because there is nothing to learn: no data in memory, and one perfectly predictable loop branch whose single exit mispredict happens either way. Runs are very steady (cycles 28,725-28,732 over all 10 runs).
+- Cold vs warm: identical, 28,712 cycles in all 10 runs. Warm-up changes nothing because there is nothing to learn: no data in memory, and one perfectly predictable loop branch whose exit mispredict happens either way. Warm runs show 2 mispredicts instead of 1 (also seen in CS1; cause not determined), which costs nothing visible.
 
 ## Verdict
 OK. The loop is a single chain of 4,096 dependent 32-bit divisions inside the ROI, and it runs at 7.0 cycles per iteration, cold and warm, so it measures the Firestorm `sdiv` latency (for divisor 1) as intended.

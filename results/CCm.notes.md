@@ -14,12 +14,12 @@ Control flow: a heavily biased branch, `if(i==zero+2)` inside the loop, which is
 none. gcc 16.2 -O3 kept the `i==zero+2` branch as a real `cmp; b.eq` (no csel, no loop peeling or splitting), so bench.c and the Makefile are unchanged. Unlike CCa, gcc cannot prove the branch's direction, because zero comes from argc.
 
 ## Compiled loop
-Inner loop (0x400bf0-0x400c0c): `add w2,w0,w0,lsl #2` (5t), `cmp w3,w1; b.eq` (the biased branch, w3 = zero+2), then `add w0,w0,w2` (6t), i++, `sub w0,#1`, `cmp w1,#256; b.ne`: 8 instructions and 2 branches per iteration. The taken case jumps to an out-of-line block (0x400c1c: t = 4t+3, i = zero+3, its own exit check and loop branch), also 8 instructions and 2 branches.
-The counted call to `loop` comes right after the two `__ioctl` calls (reset, start) and before the one that stops the counters, so it is inside the ROI (this build has no copy between `_setjmp` and `__libc_longjmp`, which is fine). It tests a real heavily biased conditional branch, as desc.txt says. loop() takes its input by value and writes no memory, so warm and cold measure the same input.
+Inner loop (0x400c30-0x400c4c): `add w2,w0,w0,lsl #2` (5t), `cmp w3,w1; b.eq` (the biased branch, w3 = zero+2), then `add w0,w0,w2` (6t), i++, `sub w0,#1`, `cmp w1,#256; b.ne`: 8 instructions and 2 branches per iteration. The taken case jumps to an out-of-line block (0x400c5c: t = 4t+3, i = zero+3, its own exit check and loop branch), also 8 instructions and 2 branches.
+The counted call to `loop` comes right after the two `__ioctl` calls (reset, start) and before `m1_roi_end`, which stops the counters, so it is inside the ROI. It tests a real heavily biased conditional branch, as desc.txt says. loop() takes its input by value and writes no memory, so warm and cold measure the same input.
 
 ## Counters that matter
 - **branch_mispredicts (0xcb)** is the main one: the test works when it stays at about 33 per ROI, the same as CCa (whose branch is never taken), i.e. only the 32 inner-loop exits plus one. 65 or more would mean the 32 taken cases at i = 2 are mispredicted.
-- **branches (0x8d)**: 2 per iteration (16,421 per ROI) confirms the biased branch is in the loop; 1 per iteration would mean gcc removed it (csel or a split loop). **cycles** then show the biased branch costs nothing: 4.00 cycles per iteration, set by the t chain, as in CCa.
+- **branches (0x8d)**: 2 per iteration (16,423 per ROI) confirms the biased branch is in the loop; 1 per iteration would mean gcc removed it (csel or a split loop). **cycles** then show the biased branch costs nothing: 4.00 cycles per iteration, set by the t chain, as in CCa.
 - l1d_load_misses only checks that memory plays no role (0).
 - Not measured yet, by name only: a count of taken branches (or of taken conditional branches) would show the biased branch is taken exactly 32 times per ROI; mispredicts split per branch would confirm none of the 33 is the biased branch.
 
@@ -29,17 +29,19 @@ Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per-it
 | Metric | Expected | Measured cold | Measured warm |
 |---|---|---|---|
 | Loop iterations per ROI | 8,192 | 8,192 | 8,192 |
-| Instructions / iteration | ~8 | 8.01 (65,650) | 8.01 (65,650) |
-| Branches / iteration | 2 | 2.00 (16,421) | 2.00 (16,421) |
-| Mispredicts / iteration | ~0 (33-65 per ROI) | 0.004 (33; runs: 37, 36, 33, 33, 33) | 0.004 (33; all runs 33) |
-| Cycles / iteration | ~4 | 4.00 (32,784) | 4.00 (32,786) |
+| Instructions / iteration | ~8 | 8.02 (65,663) | 8.02 (65,663) |
+| Branches / iteration | 2 | 2.00 (16,423) | 2.00 (16,423) |
+| Mispredicts / iteration | ~0 (33-65 per ROI) | 0.004 (33; runs: 38, 33, 33, 33, 33) | 0.004 (33; all runs 33) |
+| Cycles / iteration | ~4 | 4.00 (32,787) | 4.00 (32,772) |
 | L1D load misses per ROI | ~0 | 0 | 0 |
 | IPC | ~2 | 2.00 | 2.00 |
 
-- Instructions: 8 x 8,192 = 65,536 in the inner loop, plus 3 per outer iteration (`mov`, `subs`, `b.ne`) = 96, plus entry/return and counter code, gives 65,650. Branches: 2 x 8,192 + 32 outer + ret and counter code = 16,421. Identical cold and warm, as they should be.
-- Mispredicts: 33 per ROI, the bottom of the expected range and the same as CCa: the 32 inner-loop exits plus one. The 32 taken cases at i = 2 are predicted (they come at a fixed distance after each loop exit, which a global-history predictor learns). The first cold runs had 37 and 36, i.e. 3-4 taken cases missed while learning; warm runs are 33 every time.
-- Cycles: 4.00 per iteration, the t = 6t-1 chain (shifted add 2 + add 1 + sub 1). 20 cycles fewer than CCa (32,804), about what the 32 shorter t = 4t+3 iterations save; the biased branch costs nothing.
-- Cold vs warm: identical (32,784 vs 32,786 cycles, 0 L1D misses both ways); the warm-up pass only removed the 3-4 learning mispredicts of the first cold runs, which do not affect the medians.
+Re-measured after the warm-up fix in m1_roi.h (commit 81ca23c): the earlier warm run skipped the warm-up pass.
+
+- Instructions: 8 x 8,192 = 65,536 in the inner loop, plus 3 per outer iteration (`mov`, `subs`, `b.ne`) = 96, plus entry/return and counter code, gives 65,663. Branches: 2 x 8,192 + 32 outer + ret and counter code = 16,423. Identical cold and warm, as they should be.
+- Mispredicts: 33 per ROI, the bottom of the expected range and the same as CCa: the 32 inner-loop exits plus one. The 32 taken cases at i = 2 are predicted (they come at a fixed distance after each loop exit, which a global-history predictor learns). The first cold run had 38, i.e. about 5 taken cases missed while learning; warm runs are 33 every time.
+- Cycles: 4.00 per iteration, the t = 6t-1 chain (shifted add 2 + add 1 + sub 1). 17 cycles fewer than CCa (32,804), about what the 32 shorter t = 4t+3 iterations save; the biased branch costs nothing.
+- Cold vs warm: practically identical (32,787 vs 32,772 cycles, 0 L1D misses both ways): there is no memory to warm, and the warm-up pass only removes the few learning mispredicts of a first cold run, which do not affect the medians.
 
 ## Verdict
 OK. The heavily biased branch compiles to a real `cmp; b.eq` inside the ROI with no change needed; it adds no mispredicts beyond the 32 inner-loop exits (33 per ROI, same as the never-taken branch in CCa) and no cycles (4.00 per iteration, limited by the t chain), which is what the benchmark is meant to show.

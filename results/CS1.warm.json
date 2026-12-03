@@ -19,47 +19,47 @@
  ],
  "multiplexed": false,
  "median": {
-  "cycles": 3308,
-  "instructions": 6554,
-  "branches": 1927,
-  "branch_mispredicts": 1,
-  "l1d_load_misses": 1
+  "cycles": 3188,
+  "instructions": 6567,
+  "branches": 1929,
+  "branch_mispredicts": 2,
+  "l1d_load_misses": 0
  },
  "runs": {
   "cycles": [
-   3308,
-   3309,
-   3308,
-   3308,
-   3308
+   3188,
+   3189,
+   3187,
+   3190,
+   3187
   ],
   "instructions": [
-   6554,
-   6554,
-   6554,
-   6554,
-   6554
+   6567,
+   6567,
+   6567,
+   6567,
+   6567
   ],
   "branches": [
-   1927,
-   1927,
-   1927,
-   1927,
-   1927
+   1929,
+   1929,
+   1929,
+   1929,
+   1929
   ],
   "branch_mispredicts": [
-   1,
-   1,
-   1,
-   1,
-   1
+   2,
+   2,
+   2,
+   2,
+   2
   ],
   "l1d_load_misses": [
-   1,
-   1,
-   1,
-   1,
-   1
+   0,
+   0,
+   0,
+   0,
+   0
   ]
  }
 }
