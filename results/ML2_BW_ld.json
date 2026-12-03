@@ -1,0 +1,65 @@
+{
+ "dir": "ML2_BW_ld",
+ "desc": "L2 Resident linked list traversal -- B/W limited (loads)",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 0,
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "multiplexed": false,
+ "median": {
+  "cycles": 172803,
+  "instructions": 393315,
+  "branches": 32775,
+  "branch_mispredicts": 1,
+  "l1d_load_misses": 726
+ },
+ "runs": {
+  "cycles": [
+   175445,
+   172786,
+   172701,
+   172803,
+   173021
+  ],
+  "instructions": [
+   393315,
+   393315,
+   393315,
+   393315,
+   393315
+  ],
+  "branches": [
+   32775,
+   32775,
+   32775,
+   32775,
+   32775
+  ],
+  "branch_mispredicts": [
+   1,
+   1,
+   3,
+   1,
+   1
+  ],
+  "l1d_load_misses": [
+   730,
+   726,
+   723,
+   733,
+   721
+  ]
+ }
+}
