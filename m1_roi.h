@@ -90,6 +90,12 @@ static void m1_roi_begin(void) {
   ioctl(m1roi_lead, PERF_EVENT_IOC_ENABLE, PERF_IOC_FLAG_GROUP);
 }
 
+/* Kept out of line and opaque to gcc (noinline, noipa). When it was inlined, gcc saw the
+ * longjmp path, where the region's result is never used, and deleted the warm-up call to
+ * a side-effect-free loop() (found in MI's scalar build; MC, CS1, CS3, ED1, EF, EI, EM1,
+ * EM5 and CCm had no warm-up call). The warm-up pass then ran nothing, so "warm" was cold.
+ * Now gcc must assume this function returns and the result is used, so the call stays. */
+__attribute__((noinline, noipa))
 static void m1_roi_end(void) {
   if (m1roi_pass < m1roi_warm) {          /* end of a warm-up pass: run the region again */
     m1roi_pass++;
