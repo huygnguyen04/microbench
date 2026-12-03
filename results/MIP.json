@@ -1,0 +1,65 @@
+{
+ "dir": "MIP",
+ "desc": "Large Instruction Region -- Instruction cache Misses",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O1 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 0,
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "multiplexed": false,
+ "median": {
+  "cycles": 99063,
+  "instructions": 44050,
+  "branches": 12,
+  "branch_mispredicts": 0,
+  "l1d_load_misses": 0
+ },
+ "runs": {
+  "cycles": [
+   101739,
+   99044,
+   99062,
+   99063,
+   99063
+  ],
+  "instructions": [
+   44050,
+   44050,
+   44050,
+   44050,
+   44050
+  ],
+  "branches": [
+   12,
+   12,
+   12,
+   12,
+   12
+  ],
+  "branch_mispredicts": [
+   1,
+   0,
+   0,
+   0,
+   0
+  ],
+  "l1d_load_misses": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ }
+}
