@@ -19,46 +19,46 @@
  ],
  "multiplexed": false,
  "median": {
-  "cycles": 15419,
-  "instructions": 32794,
-  "branches": 4102,
+  "cycles": 15413,
+  "instructions": 32807,
+  "branches": 4104,
   "branch_mispredicts": 1,
   "l1d_load_misses": 0
  },
  "runs": {
   "cycles": [
-   15429,
-   15427,
-   15419,
-   15401,
-   15401
+   15413,
+   15406,
+   15406,
+   15423,
+   15423
   ],
   "instructions": [
-   32794,
-   32794,
-   32794,
-   32794,
-   32794
+   32807,
+   32807,
+   32807,
+   32807,
+   32807
   ],
   "branches": [
-   4102,
-   4102,
-   4102,
-   4102,
-   4102
+   4104,
+   4104,
+   4104,
+   4104,
+   4104
   ],
   "branch_mispredicts": [
-   3,
-   3,
+   2,
+   1,
    1,
    1,
    1
   ],
   "l1d_load_misses": [
-   1,
    0,
    0,
-   1,
+   0,
+   0,
    0
   ]
  }

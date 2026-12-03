@@ -16,9 +16,9 @@ Integer execution: many independent integer additions per iteration, so ALU thro
 - EI/Makefile: added `CFLAGS+=-fno-tree-vectorize` (before `include ../make.rules`), with a comment. In the first build, gcc 16.2 -O3 vectorized the loop: it packed the accumulators into three NEON `add v.4s` registers and ran 2 source iterations per pass (2,048 passes of 9 instructions, 0.5 branches per source iteration, 1.21 cycles per iteration), so the loop no longer did scalar integer additions, which is what desc.txt says EI tests. The flag only stops vectorization; bench.c, the loop's work, sizes, iteration count and data are unchanged.
 
 ## Compiled loop
-Inner loop (0x400c00-0x400c20, after the fix): 6 independent scalar `add wK,wK,w0` (one per distinct accumulator), `add w0,w0,#1`, `cmp w0,#4096`, `b.ne` back: 9 instructions and 1 branch per iteration, no loads, no NEON.
+Inner loop (0x400c40-0x400c60, after the fix): 6 independent scalar `add wK,wK,w0` (one per distinct accumulator), `add w0,w0,#1`, `cmp w0,#4096`, `b.ne` back: 9 instructions and 1 branch per iteration, no loads, no NEON.
 gcc merged the 16 source accumulators into 6, legally: t9..t16 start with the same values as t1..t8 and get the same updates, and t3=t8=3 and t5=t7=2 also start equal, so only 6 distinct sums exist (1, 89, 3, 21, 2, 7). That is why the loop has 6 adds, not the 16 in the source nor the 8 in desc.txt; the original x86 build very likely merged them the same way (this is ordinary value numbering, not new in gcc 16), so it was left as is.
-The counted call to `loop` comes right after the two `__ioctl` calls (reset, start) and before the one that stops the counters, so it is inside the ROI; there is no copy between `_setjmp` and `__libc_longjmp`. No folding into a closed form. loop() takes its input by value and writes no memory, so the warm pass measures the same input as the cold one.
+The counted call to `loop` comes right after the two `__ioctl` calls (reset, start) and before `m1_roi_end`, which stops the counters, so it is inside the ROI. No folding into a closed form. loop() takes its input by value and writes no memory, so the warm pass measures the same input as the cold one.
 
 ## Counters that matter
 - **cycles**, together with **instructions** (IPC), is the main one: the test is about how many independent integer operations the core completes per cycle, so the result is cycles per iteration (or IPC), and "the test worked" means a steady IPC far above the 1 of a dependent chain (ED1: 0.57), here about 4.
@@ -32,16 +32,18 @@ Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per-it
 | Metric | Expected | First build, vectorized (cold) | Measured cold | Measured warm |
 |---|---|---|---|---|
 | Loop iterations per ROI | 4,096 | 2,048 vector passes (2 iterations each) | 4,096 | 4,096 |
-| Instructions / iteration | ~19 (16 adds) | 4.52 (18,500) | 9.01 (36,898) | 9.01 (36,898) |
-| Branches / iteration | 1 | 0.50 (2,056) | 1.00 (4,102) | 1.00 (4,102) |
-| Mispredicts / iteration | ~0 (~1 per ROI) | 0.0007 (3) | 0.0002 (1) | 0.0002 (1) |
-| Cycles / iteration | ~3 | 1.21 (4,946) | 2.26 (9,275) | 2.25 (9,226) |
+| Instructions / iteration | ~19 (16 adds) | 4.52 (18,500) | 9.01 (36,911) | 9.01 (36,911) |
+| Branches / iteration | 1 | 0.50 (2,056) | 1.00 (4,104) | 1.00 (4,104) |
+| Mispredicts / iteration | ~0 (~1 per ROI) | 0.0007 (3) | 0.0002 (1; runs 1, 1, 1, 1, 4) | 0.0002 (1; all runs 1) |
+| Cycles / iteration | ~3 | 1.21 (4,946) | 2.26 (9,255) | 2.26 (9,253) |
 | L1D load misses per ROI | ~0 | 3 | 0 | 0 |
-| IPC | ~6 | 3.74 | 3.98 | 4.00 |
+| IPC | ~6 | 3.74 | 3.99 | 3.99 |
 
-- Instructions: 9 per iteration instead of 19 because gcc merged the 16 accumulators into 6 (see Compiled loop); the remaining 34 instructions and 6 branches per ROI are the call, the loop prologue/epilogue and the counter start/stop code.
-- Cycles and IPC: 2.25 cycles per iteration for 8 integer operations plus the loop branch, IPC 4.0, below the expected ~6. No latency chain explains it (every chain is one 1-cycle add per iteration). Side test (temporary copy on the M1, deleted afterwards, not committed): with empty `__asm__("" : "+r"(t1), ...)` statements to stop the merging, gcc kept all 16 adds (19 instructions per iteration), which ran at 4.02 cycles per iteration, IPC 4.73. So the M1 sustains about 4-4.7 instructions per cycle on this kind of loop, not the 6 integer ALUs x 1 add each; which limit applies (ALU issue, rename or front-end fetch around the taken branch) cannot be told from the five counters we measure.
-- Cold vs warm: the same within 0.5% (cycles 9,202-9,287 over all 10 runs). Warm-up changes nothing because there is nothing to learn: no data in memory and one perfectly predictable loop branch whose single exit mispredict happens either way.
+Re-measured after the warm-up fix in m1_roi.h (commit 81ca23c): the earlier warm run skipped the warm-up pass.
+
+- Instructions: 9 per iteration instead of 19 because gcc merged the 16 accumulators into 6 (see Compiled loop); the remaining 47 instructions and 8 branches per ROI are the call, the loop prologue/epilogue and the counter start/stop code (13 instructions and 2 branches more than before the warm-up fix, from the out-of-line `m1_roi_end`). The first-build column was measured cold only, before the fix; cold runs were not affected by it.
+- Cycles and IPC: 2.26 cycles per iteration for 8 integer operations plus the loop branch, IPC 3.99, below the expected ~6. No latency chain explains it (every chain is one 1-cycle add per iteration). Side test (temporary copy on the M1, deleted afterwards, not committed): with empty `__asm__("" : "+r"(t1), ...)` statements to stop the merging, gcc kept all 16 adds (19 instructions per iteration), which ran at 4.02 cycles per iteration, IPC 4.73. So the M1 sustains about 4-4.7 instructions per cycle on this kind of loop, not the 6 integer ALUs x 1 add each; which limit applies (ALU issue, rename or front-end fetch around the taken branch) cannot be told from the five counters we measure.
+- Cold vs warm: the same (medians 9,255 vs 9,253; cycles 9,174-9,262 over all 10 runs), now with a real warm-up pass. Warm-up changes nothing because there is nothing to learn: no data in memory and one perfectly predictable loop branch whose single exit mispredict happens either way (one cold run showed 4, the rest 1). The earlier measurement (9,275 cold, 9,226 warm, both effectively cold) agrees within 0.5%.
 
 ## Verdict
-OK WITH NOTES. After turning off vectorization, the loop is a scalar loop of independent integer adds inside the ROI, running at a steady 2.25 cycles per iteration (IPC 4.0) cold and warm, so it measures integer throughput as intended; but gcc legally merges the 16 source accumulators into 6 (not the 8 desc.txt names), and the M1 reaches about 4 instructions per cycle here, not the ~6 expected.
+OK WITH NOTES. After turning off vectorization, the loop is a scalar loop of independent integer adds inside the ROI, running at a steady 2.26 cycles per iteration (IPC 3.99) cold and warm, so it measures integer throughput as intended; but gcc legally merges the 16 source accumulators into 6 (not the 8 desc.txt names), and the M1 reaches about 4 instructions per cycle here, not the ~6 expected.

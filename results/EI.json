@@ -10,7 +10,7 @@
   "cpu_khz": 2988000,
   "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
  },
- "build": "make (make.rules: -O3 -DMAGIC --static --std=c99); ROI via m1_roi.h",
+ "build": "cc -fno-tree-vectorize -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
  "reps": 5,
  "warmup": 0,
  "counter_groups": [
@@ -19,40 +19,40 @@
  ],
  "multiplexed": false,
  "median": {
-  "cycles": 9275,
-  "instructions": 36898,
-  "branches": 4102,
+  "cycles": 9255,
+  "instructions": 36911,
+  "branches": 4104,
   "branch_mispredicts": 1,
   "l1d_load_misses": 0
  },
  "runs": {
   "cycles": [
-   9275,
-   9202,
-   9287,
-   9286,
-   9221
+   9242,
+   9262,
+   9258,
+   9255,
+   9174
   ],
   "instructions": [
-   36898,
-   36898,
-   36898,
-   36898,
-   36898
+   36911,
+   36911,
+   36911,
+   36911,
+   36911
   ],
   "branches": [
-   4102,
-   4102,
-   4102,
-   4102,
-   4102
+   4104,
+   4104,
+   4104,
+   4104,
+   4104
   ],
   "branch_mispredicts": [
-   4,
    1,
    1,
    1,
-   1
+   1,
+   4
   ],
   "l1d_load_misses": [
    0,

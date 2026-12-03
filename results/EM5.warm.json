@@ -19,40 +19,40 @@
  ],
  "multiplexed": false,
  "median": {
-  "cycles": 15418,
-  "instructions": 32794,
-  "branches": 4102,
-  "branch_mispredicts": 1,
+  "cycles": 15402,
+  "instructions": 32807,
+  "branches": 4104,
+  "branch_mispredicts": 2,
   "l1d_load_misses": 0
  },
  "runs": {
   "cycles": [
-   15740,
-   15418,
-   15422,
-   15401,
-   15401
+   15402,
+   15402,
+   15402,
+   15402,
+   15402
   ],
   "instructions": [
-   32794,
-   32794,
-   32794,
-   32794,
-   32794
+   32807,
+   32807,
+   32807,
+   32807,
+   32807
   ],
   "branches": [
-   4102,
-   4102,
-   4102,
-   4102,
-   4102
+   4104,
+   4104,
+   4104,
+   4104,
+   4104
   ],
   "branch_mispredicts": [
-   1,
-   1,
-   1,
-   1,
-   1
+   2,
+   2,
+   2,
+   2,
+   2
   ],
   "l1d_load_misses": [
    0,
