@@ -1,0 +1,65 @@
+{
+ "dir": "EM5",
+ "desc": "Integer Execution -- Length 5 Dependency Chain each loop (with multiplies)",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 0,
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "multiplexed": false,
+ "median": {
+  "cycles": 15419,
+  "instructions": 32794,
+  "branches": 4102,
+  "branch_mispredicts": 1,
+  "l1d_load_misses": 0
+ },
+ "runs": {
+  "cycles": [
+   15429,
+   15427,
+   15419,
+   15401,
+   15401
+  ],
+  "instructions": [
+   32794,
+   32794,
+   32794,
+   32794,
+   32794
+  ],
+  "branches": [
+   4102,
+   4102,
+   4102,
+   4102,
+   4102
+  ],
+  "branch_mispredicts": [
+   3,
+   3,
+   1,
+   1,
+   1
+  ],
+  "l1d_load_misses": [
+   1,
+   0,
+   0,
+   1,
+   0
+  ]
+ }
+}
