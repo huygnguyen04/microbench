@@ -1,0 +1,70 @@
+{
+ "dir": "DP1f",
+ "desc": "Simple Data Parallel Loop -- Float Arithmetic",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O2 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 1,
+ "scrub": true,
+ "scrub_params": {
+  "cmd": "taskset -c 7 bp_scrub/bp_scrub",
+  "report": "bp_scrub: 4 cycles x (32 random passes x 128 chunks + 8 training passes x 16 chunks) + 0 biased passes = 17301504 conditional branches in 41.22 ms"
+ },
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "multiplexed": false,
+ "median": {
+  "cycles": 19353,
+  "instructions": 147512,
+  "branches": 16394,
+  "branch_mispredicts": 8,
+  "l1d_load_misses": 81
+ },
+ "runs": {
+  "cycles": [
+   19376,
+   18675,
+   19860,
+   19214,
+   19353
+  ],
+  "instructions": [
+   147512,
+   147512,
+   147512,
+   147512,
+   147512
+  ],
+  "branches": [
+   16394,
+   16394,
+   16394,
+   16394,
+   16394
+  ],
+  "branch_mispredicts": [
+   8,
+   5,
+   5,
+   12,
+   20
+  ],
+  "l1d_load_misses": [
+   168,
+   81,
+   32,
+   67,
+   92
+  ]
+ }
+}
