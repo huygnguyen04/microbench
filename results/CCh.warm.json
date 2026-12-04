@@ -10,52 +10,57 @@
   "cpu_khz": 2988000,
   "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
  },
- "build": "make (make.rules: -O3 -DMAGIC --static --std=c99); ROI via m1_roi.h",
+ "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
  "reps": 5,
  "warmup": 1,
+ "scrub": true,
+ "scrub_params": {
+  "cmd": "taskset -c 7 bp_scrub/bp_scrub",
+  "report": "bp_scrub: 4 cycles x (32 random passes x 128 chunks + 8 training passes x 16 chunks) + 0 biased passes = 17301504 conditional branches in 41.19 ms"
+ },
  "counter_groups": [
   "0x02,0x8c,0x8d,0xcb",
   "0x02,0x8c,0xbf"
  ],
  "multiplexed": false,
  "median": {
-  "cycles": 740467,
-  "instructions": 1113873,
-  "branches": 262166,
-  "branch_mispredicts": 28466,
+  "cycles": 798040,
+  "instructions": 1113886,
+  "branches": 262168,
+  "branch_mispredicts": 31949,
   "l1d_load_misses": 0
  },
  "runs": {
   "cycles": [
-   844260,
-   767223,
-   740467,
-   732013,
-   722551
+   803565,
+   798040,
+   790166,
+   801395,
+   792146
   ],
   "instructions": [
-   1113873,
-   1113873,
-   1113873,
-   1113873,
-   1113873
+   1113886,
+   1113886,
+   1113886,
+   1113886,
+   1113886
   ],
   "branches": [
-   262166,
-   262166,
-   262166,
-   262166,
-   262166
+   262168,
+   262168,
+   262168,
+   262168,
+   262168
   ],
   "branch_mispredicts": [
-   34767,
-   30074,
-   28466,
-   27933,
-   27365
+   32226,
+   31949,
+   31451,
+   32153,
+   31547
   ],
   "l1d_load_misses": [
-   0,
+   5,
    0,
    0,
    0,
