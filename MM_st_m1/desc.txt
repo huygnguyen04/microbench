@@ -1,0 +1,2 @@
+Non-cache resident linked-list traversal (with stores)
+M1 version of MM_st: the list is 192 MB (LEN 1048576, was 32768; the original 6 MB fits in the M1's 12 MB L2) and its nodes are linked in a seeded random order before the ROI (the original's constant 192-byte stride is followed by the prefetcher), so every node visit is a DRAM-latency pointer chase with a store to each node.
