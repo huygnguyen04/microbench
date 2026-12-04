@@ -1,0 +1,65 @@
+{
+ "dir": "ML2_BW_ldst_m1",
+ "desc": "L2 Resident linked-list traversal -- B/W Limited (load/stores)\nM1 version of ML2_BW_ldst: eight interleaved copies of the same LFSR (seeded 4096 steps apart, so together they access the original's 32,768 structs) instead of one 4-cycle LFSR chain, so accesses are issued faster than L2 can serve them; arr is written (memset 0) before ROI_BEGIN() so no page faults land in the ROI.",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 0,
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "multiplexed": false,
+ "median": {
+  "cycles": 90951,
+  "instructions": 368693,
+  "branches": 4103,
+  "branch_mispredicts": 1,
+  "l1d_load_misses": 31185
+ },
+ "runs": {
+  "cycles": [
+   92011,
+   89866,
+   99452,
+   90951,
+   89574
+  ],
+  "instructions": [
+   368693,
+   368693,
+   368693,
+   368693,
+   368693
+  ],
+  "branches": [
+   4103,
+   4103,
+   4103,
+   4103,
+   4103
+  ],
+  "branch_mispredicts": [
+   4,
+   1,
+   1,
+   1,
+   1
+  ],
+  "l1d_load_misses": [
+   31185,
+   32213,
+   31219,
+   31092,
+   31108
+  ]
+ }
+}
