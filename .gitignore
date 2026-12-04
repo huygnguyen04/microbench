@@ -3,3 +3,7 @@ make.config
 # build outputs
 */bench
 */randArr.h
+
+# bp_scrub build outputs (built on the M1 by run_m1.sh)
+bp_scrub/bp_scrub
+bp_scrub/scrub_code.S

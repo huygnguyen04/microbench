@@ -11,6 +11,15 @@
 # the order of the calls in main(), to check what gcc kept).
 # Pinned to Firestorm CPU 7 and run under the m1lab runner lock, so it never overlaps
 # a queued m1lab job. From another machine, use measure_on_m1.sh instead.
+#
+# Branch predictor scrub (default on): the Firestorm branch predictor keeps what it learned
+# across processes (indexed by virtual address, no process tag; it also survives idle), so a
+# benchmark's mispredicts used to depend on what ran on CPU 7 before it (CCh cold: 20K-46K).
+# Before EVERY counted run, bp_scrub/bp_scrub runs pinned to the same CPU (about 45 ms): it
+# overwrites the predictor with 17 M branches of unrelated code and leaves it in a fixed state,
+# so each counted run starts from the same predictor state. Recorded in the JSON as "scrub".
+#   M1_SCRUB=0 ./run_m1.sh ED1        # old behavior: no scrub (the JSON says "scrub": false)
+#   M1_SCRUB_ARGS="..."               # bp_scrub arguments (default: none = its validated defaults)
 set -euo pipefail
 
 DIR=${1:?usage: ./run_m1.sh DIR [REPS] [WARMUP]}
@@ -21,6 +30,9 @@ WARMUP=${3:-0}
 OUT=$DIR; [ "$WARMUP" -gt 0 ] && OUT=$DIR.warm
 CPU=${M1_CPU:-7}
 LOCK=/var/lib/m1lab/runner.lock
+SCRUB=${M1_SCRUB:-1}
+[[ "$SCRUB" =~ ^[01]$ ]] || { echo "M1_SCRUB must be 0 or 1, got $SCRUB" >&2; exit 2; }
+SCRUB_ARGS=${M1_SCRUB_ARGS:-}
 
 cd "$(dirname "$0")"
 [ -f "$DIR/bench.c" ] || { echo "no $DIR/bench.c" >&2; exit 2; }
@@ -45,10 +57,26 @@ export M1_BUILD_CMD=$(cd "$DIR" && make -n -B bench | grep -- '-o bench' | tail 
   objdump -d --no-show-raw-insn --disassemble=main "$DIR/bench" | grep -E '\sbl\s' | sed 's/^ *[0-9a-f]*:\s*//'
 } > "results/$DIR.loop.s"
 
+# Build the scrub once (static, non-PIE, so its code region covers the benchmarks' addresses).
+export M1_SCRUB_DESC=""
+if [ "$SCRUB" = 1 ]; then
+  [ -f bp_scrub/bp_scrub.c ] && [ -f bp_scrub/gen_scrub.py ] || { echo "no bp_scrub/ (set M1_SCRUB=0 to measure without it)" >&2; exit 2; }
+  # About 2 s; skipped when the binary is newer than both sources.
+  if [ ! -x bp_scrub/bp_scrub ] || [ bp_scrub/bp_scrub.c -nt bp_scrub/bp_scrub ] || [ bp_scrub/gen_scrub.py -nt bp_scrub/bp_scrub ]; then
+    python3 bp_scrub/gen_scrub.py > bp_scrub/scrub_code.S
+    gcc -O2 -static bp_scrub/scrub_code.S bp_scrub/bp_scrub.c -o bp_scrub/bp_scrub
+  fi
+  # Run it once now: checks it works, and its timing goes into the JSON.
+  M1_SCRUB_DESC=$(BP_SCRUB_VERBOSE=1 taskset -c "$CPU" ./bp_scrub/bp_scrub $SCRUB_ARGS 2>&1 >/dev/null)
+fi
+
 RAW=$(mktemp)
 trap 'rm -f "$RAW"' EXIT
 for g in "${EVGROUPS[@]}"; do
   for ((r = 0; r < REPS; r++)); do
+    # Scrub right before each counted run, on the same CPU: every run starts from the same
+    # branch predictor state, whatever ran before (other benchmarks, the other counter group).
+    [ "$SCRUB" = 1 ] && taskset -c "$CPU" ./bp_scrub/bp_scrub $SCRUB_ARGS
     line=$(cd "$DIR" && M1ROI_EVENTS="$g" M1ROI_WARMUP="$WARMUP" taskset -c "$CPU" ./bench | grep '^M1ROI ' || true)
     [ -n "$line" ] || { echo "$DIR: no M1ROI line (did the ROI run?)" >&2; exit 3; }
     echo "$g ${line#M1ROI }" >> "$RAW"
@@ -103,6 +131,13 @@ out = {
     'build': os.environ.get('M1_BUILD_CMD') or 'make (see make.rules)',
     'reps': reps,
     'warmup': warmup,
+    # Branch predictor scrub before every counted run (M1_SCRUB, default 1): bp_scrub's
+    # arguments ("" = its validated defaults) and its own report of what it ran and how long.
+    'scrub': os.environ.get('M1_SCRUB', '1') == '1',
+    'scrub_params': ({'cmd': ('taskset -c %s bp_scrub/bp_scrub %s' % (os.environ.get('M1_CPU', '7'),
+                                                                     os.environ.get('M1_SCRUB_ARGS', ''))).strip(),
+                      'report': os.environ.get('M1_SCRUB_DESC', '')}
+                     if os.environ.get('M1_SCRUB', '1') == '1' else None),
     'counter_groups': groups,
     'multiplexed': mux,
     'median': {k: statistics.median(v) for k, v in runs.items()},
@@ -114,5 +149,5 @@ with open(os.path.join('results', outname + '.json'), 'w') as f:
 m = out['median']
 print(f"{outname}: cycles {m['cycles']:.0f}  instructions {m['instructions']:.0f}  IPC {m['instructions'] / m['cycles']:.2f}"
       f"  branches {m.get('branches', 0):.0f}  mispredicts {m.get('branch_mispredicts', 0):.0f}"
-      f"  L1D load misses {m.get('l1d_load_misses', 0):.0f}  (cpu {sorted(cpus)}, multiplexed {mux})")
+      f"  L1D load misses {m.get('l1d_load_misses', 0):.0f}  (cpu {sorted(cpus)}, multiplexed {mux}, scrub {out['scrub']})")
 EOF
