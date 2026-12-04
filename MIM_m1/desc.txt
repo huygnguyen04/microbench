@@ -1,0 +1,2 @@
+8 Streams independent memory access, no conflicts
+M1 version of MIM: arr is written before the ROI (MIM's never-written arr was the shared zero page, so nothing missed), and the streams are 640 B (5 lines) apart over a 1.25 MB array instead of 512 B over 256 KB, so each pass touches 256 KB of lines spread evenly over all 128 L1D sets: the 8 independent loads miss L1D by capacity, not set conflicts, and are served by L2.
