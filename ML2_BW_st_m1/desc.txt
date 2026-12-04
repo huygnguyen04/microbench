@@ -1,0 +1,2 @@
+L2 resident linked list traversal -- B/W limited (stores)
+M1 version of ML2_BW_st: eight interleaved copies of the same LFSR (seeded 4096 steps apart, so together they store to the original's 32,768 structs) instead of one 4-cycle LFSR chain, so stores are issued faster than L2 can absorb them; arr is written (memset 0) before ROI_BEGIN() so no page faults land in the ROI.
