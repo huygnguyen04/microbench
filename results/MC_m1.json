@@ -1,0 +1,65 @@
+{
+ "dir": "MC_m1",
+ "desc": "Conflict Misses (tune to your cache arch. by adding more streams)\nM1 version of MC: tuned to the M1 L1D (128 KB, 8-way, 128 B lines, 16 KB way size). 16 streams (2x the ways) each aligned to 16 KB so all share sets 0-3; arrays written before the ROI so they get real pages instead of the shared zero page; one accumulator per stream so the 27-cycle fadd chain no longer hides the misses; function renamed loop.",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 0,
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "multiplexed": false,
+ "median": {
+  "cycles": 120587,
+  "instructions": 295004,
+  "branches": 8199,
+  "branch_mispredicts": 4,
+  "l1d_load_misses": 83900
+ },
+ "runs": {
+  "cycles": [
+   121206,
+   120587,
+   120415,
+   120427,
+   120721
+  ],
+  "instructions": [
+   295004,
+   295004,
+   295004,
+   295004,
+   295004
+  ],
+  "branches": [
+   8199,
+   8199,
+   8199,
+   8199,
+   8199
+  ],
+  "branch_mispredicts": [
+   4,
+   5,
+   5,
+   1,
+   1
+  ],
+  "l1d_load_misses": [
+   83900,
+   83858,
+   84041,
+   83819,
+   84173
+  ]
+ }
+}

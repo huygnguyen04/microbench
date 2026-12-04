@@ -1,0 +1,2 @@
+Conflict Misses (tune to your cache arch. by adding more streams)
+M1 version of MC: tuned to the M1 L1D (128 KB, 8-way, 128 B lines, 16 KB way size). 16 streams (2x the ways) each aligned to 16 KB so all share sets 0-3; arrays written before the ROI so they get real pages instead of the shared zero page; one accumulator per stream so the 27-cycle fadd chain no longer hides the misses; function renamed loop.
