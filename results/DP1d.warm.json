@@ -13,53 +13,58 @@
  "build": "cc -O2 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
  "reps": 5,
  "warmup": 1,
+ "scrub": true,
+ "scrub_params": {
+  "cmd": "taskset -c 7 bp_scrub/bp_scrub",
+  "report": "bp_scrub: 4 cycles x (32 random passes x 128 chunks + 8 training passes x 16 chunks) + 0 biased passes = 17301504 conditional branches in 41.19 ms"
+ },
  "counter_groups": [
   "0x02,0x8c,0x8d,0xcb",
   "0x02,0x8c,0xbf"
  ],
  "multiplexed": false,
  "median": {
-  "cycles": 42739,
-  "instructions": 291519,
-  "branches": 32394,
-  "branch_mispredicts": 5,
-  "l1d_load_misses": 516
+  "cycles": 43143,
+  "instructions": 291532,
+  "branches": 32396,
+  "branch_mispredicts": 7,
+  "l1d_load_misses": 567
  },
  "runs": {
   "cycles": [
-   39960,
-   42739,
-   44323,
-   42435,
-   43951
+   45206,
+   42985,
+   43143,
+   43003,
+   43495
   ],
   "instructions": [
-   291519,
-   291519,
-   291519,
-   291519,
-   291519
+   291532,
+   291532,
+   291532,
+   291532,
+   291532
   ],
   "branches": [
-   32394,
-   32394,
-   32394,
-   32394,
-   32394
+   32396,
+   32396,
+   32396,
+   32396,
+   32396
   ],
   "branch_mispredicts": [
-   5,
-   5,
-   5,
-   5,
-   5
+   7,
+   7,
+   7,
+   7,
+   7
   ],
   "l1d_load_misses": [
-   502,
-   529,
-   409,
-   516,
-   541
+   567,
+   567,
+   637,
+   511,
+   455
   ]
  }
 }

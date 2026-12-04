@@ -17,13 +17,13 @@ Data parallel loop that calls the C library's sin() on doubles: arrA[i] = sin(ar
 none. DPTd built and ran on ARM64 unchanged (build: `cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench`). The loop is scalar because it calls sin(); that is the directory's own result and was left as is. arrA stays uninitialized (all 0.0), as shipped.
 
 ## Compiled loop
-Inner loop (0x400c20-0x400c34): `ldr d0` arrA[i], `bl __sin`, `str d0` back to arrA[i], `add`, `cmp w19,#127`, `b.le`: 6 instructions, 2 branches per element; each of the 16 passes adds a load of arrA[127], one `fadd` into t1 (uninitialized in the source; harmless) and the outer `b.ne`. For the input 0.0, __sin takes the same 35-instruction tiny-argument path as in DPT (41.09 - 6 = 35.09 instructions per call measured); the polynomial is never reached.
-The counted call to `loop` comes right after the two `__ioctl` calls (reset, start) and before the stop `__ioctl`, so it is inside the ROI; the copy between `_setjmp` and `__libc_longjmp` is the uncounted warm-up path. It tests a data-parallel loop of independent double sin() calls, but, because arrA is all zero, only sin's fast path for 0.0.
+Inner loop (0x400c60-0x400c74): `ldr d0` arrA[i], `bl __sin`, `str d0` back to arrA[i], `add`, `cmp w19,#127`, `b.le`: 6 instructions, 2 branches per element; each of the 16 passes adds a load of arrA[127], one `fadd` into t1 (uninitialized in the source; harmless) and the outer `b.ne`. For the input 0.0, __sin takes the same 35-instruction tiny-argument path as in DPT (41.09 - 6 = 35.09 instructions per call measured); the polynomial is never reached.
+The counted call to `loop` comes right after the two `__ioctl` calls (reset, start) and before `m1_roi_end`, which stops the counters, so it is inside the ROI. `loop` appears once in main's call list: m1_roi.h's ROI_END() longjmps back to ROI_BEGIN(), so the warm-up pass runs the same `bl loop` (this build includes the m1_roi.h warm-up fix; the previous one had a separate warm-up copy between `_setjmp` and `__libc_longjmp`). It tests a data-parallel loop of independent double sin() calls, but, because arrA is all zero, only sin's fast path for 0.0.
 loop() writes arrA in place, but sin(0.0) = 0.0, so every pass, cold or warm, sees all zeros: the warm numbers are comparable.
 
 ## Counters that matter
 - **instructions** per element is the main check of what is actually measured: 41.09 = 6 in loop() + 35 in sin's 0.0 fast path. A real argument would add the polynomial (and for larger |x| range reduction) with FP multiply-add chains; a value near 41 means "only call overhead was measured".
-- **cycles** with instructions (7.19 cycles, IPC 5.7) shows the data-parallel structure: independent calls overlap at high IPC with no FP-latency chain. branches (8.01 per element) confirms the path through sin; mispredicts (17 per ROI, one per inner-loop exit plus one) and l1d_load_misses (5 cold, 0 warm) confirm neither matters.
+- **cycles** with instructions (7.20 cycles, IPC 5.7 warm) shows the data-parallel structure: independent calls overlap at high IPC with no FP-latency chain. branches (8.01 per element) confirms the path through sin; mispredicts (19 per ROI warm, one per inner-loop exit plus 3; 34 cold) and l1d_load_misses (3 cold, 0 warm) confirm neither matters much.
 - Not measured yet, by name only: taken branches retired, dispatch/rename stall cycles by cause, and retired loads and stores would show what caps the loop at about 7 cycles per element (above 41/8 = 5.1 cycles of 8-wide issue and the 5 taken branches); L1 dTLB misses (0xc1) are not expected to matter for a 1 KB array.
 
 ## Expected vs measured
@@ -32,18 +32,20 @@ Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per-it
 | Metric | Expected | Measured cold | Measured warm |
 |---|---|---|---|
 | Loop iterations per ROI | 2,048 | 2,048 | 2,048 |
-| Instructions / iteration | ~41 | 41.09 (84,144) | 41.09 (84,144) |
-| Branches / iteration | ~8 | 8.01 (16,406) | 8.01 (16,406) |
-| Mispredicts / iteration | ~0 (about 16 per ROI) | 0.008 (17) | 0.008 (17) |
-| Cycles / iteration | ~6.5-7 | 7.19 (14,730) | 7.18 (14,712) |
-| L1D load misses per ROI | ~5-15 cold, ~0 warm | 5 | 0 |
-| IPC | ~6 | 5.71 | 5.72 |
+| Instructions / iteration | ~41 | 41.09 (84,157) | 41.09 (84,157) |
+| Branches / iteration | ~8 | 8.01 (16,408) | 8.01 (16,408) |
+| Mispredicts / iteration | ~0 (about 16 per ROI) | 0.017 (34) | 0.009 (19) |
+| Cycles / iteration | ~6.5-7 | 7.31 (14,975) | 7.20 (14,748) |
+| L1D load misses per ROI | ~5-15 cold, ~0 warm | 3 | 0 |
+| IPC | ~6 | 5.62 | 5.71 |
 
-- Instructions: 2,048 x 41 = 83,968, plus 176 for the 16 outer passes (5 each = 80), loop()'s prologue/epilogue and the counter start/stop code; identical in every run, cold and warm. Branches: 2,048 x 8 = 16,384 plus 22 (16 outer `b.ne` and the call/return overhead).
-- Mispredicts: 17, one per inner-loop exit (the 128-trip exit is not learned) plus one; the first cold run saw 30, then 17 in every later run, cold and warm (the predictor keeps state across runs).
-- Cycles: 7.19 per element, slightly above the expected 6.5-7 and above DPT's 7.06 despite 3 fewer instructions per element. Likely cause (inferred, not measured): DPTd has 16 short passes instead of DPT's 4 long ones, so 16 inner-loop-exit mispredicts at about 14 cycles each (~220 cycles, ~0.11 per element) plus pass-restart cost; without them the rate is about 7.08, the same as DPT. That the per-element cost barely moved with 3 fewer instructions points to a limit other than instruction count (taken branches or the sin prologue), as in DPT.
-- L1D misses: 5 cold (runs 4-14), fewer than arrA's 8 lines, as in DPT (page-fault zeroing and the prefetcher likely leave lines in or near L1D; inferred). Warm: 0 in every run.
-- Warm-up removed the L1D misses and about 18 cycles (and the outlier first-run mispredicts); instructions and branches are identical, as expected for a loop with no data-dependent behavior.
+Re-measured with the branch predictor scrub before every run (bp_scrub/REPORT.md, commit 7a862ae); the previous unscrubbed medians were: cold 14,730 cycles, 17 mispredicts, 5 L1D load misses; warm 14,712 cycles, 17 mispredicts, 0 L1D load misses.
+
+- Instructions: 2,048 x 41 = 83,968, plus 189 for the 16 outer passes (5 each = 80), loop()'s prologue/epilogue and the counter start/stop code; identical in every run, cold and warm. The 13 more than before (and 2 more branches) are the out-of-line `m1_roi_end` of the m1_roi.h warm-up fix, which this build includes, not the scrub. Branches: 2,048 x 8 = 16,384 plus 24 (16 outer `b.ne` and the call/return and counter overhead).
+- Mispredicts: warm 19 in every run, one per inner-loop exit (the 128-trip exit is not learned) plus 3 (2 more than before the scrub, the small warm-run increase seen in almost every directory). Cold 34 (runs 30-34) instead of 17: before the scrub only the first cold run of a block started untrained (30) and the later ones inherited the previous run's training (17); now every cold run starts from the scrub's fixed state and relearns the branches in loop() and sin() and the call and counter path.
+- Cycles: warm 7.20 per element (runs 14,744-14,752, 0.2% above the 14,712 before the scrub), slightly above the expected 6.5-7 and above DPT's 7.05 (measured before the scrub) despite 3 fewer instructions per element. Likely cause (inferred, not measured): DPTd has 16 short passes instead of DPT's 4 long ones, so 16 inner-loop-exit mispredicts at about 14 cycles each (~220 cycles, ~0.11 per element) plus pass-restart cost; without them the rate is about 7.09, the same as DPT. That the per-element cost barely moved with 3 fewer instructions points to a limit other than instruction count (taken branches or the sin prologue), as in DPT. Cold is 7.31 per element, 227 cycles slower than warm (18 before the scrub), about what the 15 extra mispredicts cost (15 x 14 = 210); the cold instruction cache after the scrub adds little to this small loop (inferred).
+- L1D misses: 3 cold (runs 3-6; 5 before the scrub), fewer than arrA's 8 lines, as in DPT (page-fault zeroing and the prefetcher likely leave lines in or near L1D; inferred). Warm: 0 in every run.
+- Warm-up removes the L1D misses, 15 mispredicts and about 227 cycles; instructions and branches are identical, as expected for a loop with no data-dependent behavior.
 
 ## Verdict
-OK WITH NOTES. The loop is inside the ROI and runs as intended (independent double sin() calls overlapping at 7.19 cycles and IPC 5.7 per element), but, as in DPT, arrA is all-zero .bss, so every call takes glibc's tiny-argument fast path for sin(0.0) and the ROI measures call overhead plus sin's argument checks (41 instructions per element), not the cost of computing a sine.
+OK WITH NOTES. The loop is inside the ROI and runs as intended (independent double sin() calls overlapping at 7.20 cycles and IPC 5.7 per element warm), but, as in DPT, arrA is all-zero .bss, so every call takes glibc's tiny-argument fast path for sin(0.0) and the ROI measures call overhead plus sin's argument checks (41 instructions per element), not the cost of computing a sine. The scrub re-measurement does not change this verdict: it adds about 15 cold mispredicts (227 cycles) and moves warm by 0.2%.
