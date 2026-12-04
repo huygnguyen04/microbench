@@ -13,25 +13,30 @@
  "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
  "reps": 5,
  "warmup": 0,
+ "scrub": true,
+ "scrub_params": {
+  "cmd": "taskset -c 7 bp_scrub/bp_scrub",
+  "report": "bp_scrub: 4 cycles x (32 random passes x 128 chunks + 8 training passes x 16 chunks) + 0 biased passes = 17301504 conditional branches in 41.19 ms"
+ },
  "counter_groups": [
   "0x02,0x8c,0x8d,0xcb",
   "0x02,0x8c,0xbf"
  ],
  "multiplexed": false,
  "median": {
-  "cycles": 137771,
+  "cycles": 132517,
   "instructions": 164755,
   "branches": 8232,
-  "branch_mispredicts": 33,
-  "l1d_load_misses": 65491
+  "branch_mispredicts": 37,
+  "l1d_load_misses": 65492
  },
  "runs": {
   "cycles": [
-   146078,
-   140706,
-   137771,
-   133401,
-   132250
+   132658,
+   131639,
+   132297,
+   132542,
+   132517
   ],
   "instructions": [
    164755,
@@ -48,18 +53,18 @@
    8232
   ],
   "branch_mispredicts": [
-   41,
-   34,
-   33,
-   33,
+   38,
+   40,
+   37,
+   37,
    33
   ],
   "l1d_load_misses": [
-   65541,
-   65486,
-   65495,
-   65482,
-   65491
+   65492,
+   65542,
+   65493,
+   65487,
+   65492
   ]
  }
 }
