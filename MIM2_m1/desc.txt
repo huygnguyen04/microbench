@@ -1,2 +1,0 @@
-8 Streams independent Memory Access -- 2 coalescing ops per iteration
-M1 version of MIM2: arr is written before the ROI (MIM2's never-written arr was the shared zero page, so nothing missed), and the streams are 640 B (5 lines) apart over a 1.25 MB array instead of 512 B over 256 KB, as in MIM_m1, so the 8 loads (6 lines, two coalescing pairs in the same 128-byte line) miss L1D by capacity, not set conflicts, and are served by L2.

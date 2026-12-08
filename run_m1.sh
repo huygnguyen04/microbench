@@ -124,7 +124,10 @@ def sh(cmd):
 freq = sh("cat /sys/devices/system/cpu/cpu%s/cpufreq/scaling_cur_freq" % os.environ.get('M1_CPU', '7'))
 out = {
     'dir': d,
-    'desc': open(os.path.join(d, 'desc.txt')).read().strip(),
+    # the "**Original description:**" line of DIR/README.md (it replaced desc.txt)
+    'desc': next((l.split('**Original description:**', 1)[1].strip()
+                  for l in open(os.path.join(d, 'README.md'), encoding='utf-8')
+                  if l.startswith('**Original description:**')), ''),
     'machine': {'host': platform.node(), 'kernel': platform.release(), 'cpus': sorted(cpus),
                 'cpu_khz': int(freq) if freq and freq.isdigit() else None,
                 'gcc': sh("gcc --version | head -1")},
