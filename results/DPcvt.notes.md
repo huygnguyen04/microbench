@@ -21,31 +21,40 @@ The counted call to `loop` comes right after the two `__ioctl` calls (reset, sta
 loop() writes arrA in place, but arrA is all-zero .bss (never initialized), so every value stays 0.0 (0.0 x 3.2 = 0.0, no denormals or special cases) and there are no data-dependent branches: the warm numbers are comparable (only cache and predictor state differ).
 
 ## Counters that matter
-- **cycles** with **instructions** (cycles per element, IPC) is the main one: the test is whether the core overlaps independent elements despite the 10-cycle fcvt-fmul-fcvt chain inside each. "The test worked" means cycles per element near the throughput bound (9 instructions / 8-wide = about 1.13) rather than near the chain latency (about 10 cycles): here 1.20 cycles and IPC 7.54 warm, about DP1f's 1.19 for the same 9-instruction shape (DP1f measured before the scrub), so the two conversions cost nothing beyond their issue slots.
-- **instructions** per element (9.00) checks that gcc kept both conversions and did not vectorize (about 2-3 would mean NEON fcvtl/fmul/fcvtn).
-- branches (1 per element), mispredicts (7 per ROI warm, 23 cold) and l1d_load_misses (0 warm) only confirm that loop control and the 4 KB array are cheap.
-- Not measured yet, by name only: FP/SIMD uops issued (per pipe) would show how the conversions spread over the FP pipes, and dispatch stall cycles by cause would show what caps the loop at about 7.5 IPC. The conversion latency itself is not exposed by this test; it would need a dependent chain of conversions.
+- **cycles** with **instructions** (cycles per element, IPC) is the main one: the test is whether the core overlaps independent elements despite the 10-cycle fcvt-fmul-fcvt chain inside each. "The test worked" means cycles per element near the throughput bound (9 instructions / 8-wide = about 1.13) rather than near the chain latency (about 10 cycles): here 1.20 cycles and IPC 7.52 warm, about DP1f's 1.16 for the same 9-instruction shape, so the two conversions cost nothing beyond their issue slots.
+- **instructions** per element (9.00) checks that gcc kept both conversions and did not vectorize (about 2-3 would mean NEON fcvtl/fmul/fcvtn). **simd_loads** 4,101 and **simd_stores** 4,096 match results/DPcvt.loop.s exactly (1 `ldr s` per element + the `ldr d31` constant + 4 outer `ldr s30`; 1 `str s` per element); int_loads 4 and int_stores 3 are the ROI code; taken_branches 4,100 = 4 x 1,023 back-edges + 3 outer + the ROI code's 5, exact.
+- branches (1 per element), mispredicts (7 per ROI warm, all conditional) and the L1D counters (0 load, 0 store misses warm) only confirm that loop control and the 4 KB array are cheap.
+- Still not counted: FP/SIMD uops per pipe and dispatch stall cycles by cause, which would show what caps the loop at about 7.5 IPC. The conversion latency itself is not exposed by this test; it would need a dependent chain of conversions.
 
 ## Expected vs measured
-Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per-iteration values are divided by 4,096 element updates (4 passes x 1,024; one source element per loop iteration, scalar). Warm = one uncounted pass of the ROI first.
+Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing, branch predictor scrubbed before each run. Per-iteration values are divided by 4,096 element updates (4 passes x 1,024; one source element per loop iteration, scalar). Warm = one uncounted pass of the ROI first.
 
 | Metric | Expected | Measured cold | Measured warm |
 |---|---|---|---|
 | Loop iterations per ROI | 4,096 | 4,096 | 4,096 |
 | Instructions / iteration | ~9 (scalar) | 9.01 (36,924) | 9.01 (36,924) |
 | Branches / iteration | ~1 | 1.00 (4,108) | 1.00 (4,108) |
-| Mispredicts / iteration | ~0 (4-6 per ROI) | 0.0056 (23) | 0.0017 (7) |
-| Cycles / iteration | ~1.1-1.5 | 1.30 (5,321) | 1.20 (4,900) |
-| L1D load misses per ROI | ~30-50 cold, ~0 warm | 197 | 0 |
-| IPC | ~6-8 | 6.94 | 7.54 |
+| Mispredicts / iteration | ~0 (4-6 per ROI) | 0.0061 (25; runs 6-82) | 0.0017 (7) |
+| Cycles / iteration | ~1.1-1.5 | 1.32 (5,398; runs 5,061-6,216) | 1.20 (4,908) |
+| L1D load misses per ROI | ~30-50 cold, ~0 warm | 187 (runs 97-196) | 0 |
+| L1D store misses per ROI | (not estimated) | 154 (runs 114-207) | 0 |
+| FP loads / FP stores per ROI | 1 / 1 per element | 4,101 / 4,096 | 4,101 / 4,096 |
+| IPC | ~6-8 | 6.84 | 7.52 |
 
-Re-measured with the branch predictor scrub before every run (bp_scrub/REPORT.md, commit 7a862ae); the previous unscrubbed medians were: cold 5,038 cycles, 6 mispredicts, 138 L1D load misses; warm 4,862 cycles, 5 mispredicts, 0 L1D load misses.
+Re-measured 2026-12-09 with a priming run, 9 counter groups and the scrub (results/REPEATABILITY.md, results/COUNTERS.md); previous medians (2026-12-08, unprimed): cold 187 L1D store misses (now 154), 5,346 cycles, 191 L1D load misses, 9 L1D writebacks (now 14); warm 4,900 cycles. Before that (also scrubbed): cold 5,321 cycles, 23 mispredicts, 197 L1D load misses.
 
-- Instructions: 4,096 x 9 = 36,864 plus 60 (6 per outer pass, loop() entry/exit, the call, the `fcvtzs` and counter start/stop); identical cold and warm. The 13 more than before (and 2 more branches) are the out-of-line `m1_roi_end` of the m1_roi.h warm-up fix, which this build includes, not the scrub. Branches: 4,096 back-edges plus 12.
-- Mispredicts: warm 7 in every run, about one per inner-loop exit (the 1,024-iteration trip count is not learned) plus 3 (2 more than before the scrub, the small warm-run increase seen in almost every directory). Cold 23 (runs 19-35) instead of 6: before the scrub, only the first cold run of a block started untrained (74) and the later ones inherited the previous run's training (5-15); now every cold run starts from the scrub's fixed state and relearns loop()'s branches and the call and counter path. The extra 17 cost about 17 x 14 = 240 cycles.
-- Cycles: warm 1.20 per element (runs 4,899-4,934, 0.8% above the 4,862 before the scrub), within 6% of the 9/8 front-end bound; the 10-cycle per-element conversion chain does not show, so independent elements overlap as intended. 3 FP ops per 1.20 cycles is about 2.5 per cycle, under the 4 FP pipes. Cold is 1.30 per element, 421 cycles slower than warm (176 before the scrub): the extra mispredicts plus the cold instruction cache and partly cold L1D that the scrub leaves behind.
-- L1D misses: cold 197 (151-214), 59 more than before the scrub and about 6 per array line, more than I expected; beyond the 32 lines of arrA, the rest are likely the stack, the constant pool and libc data touched around the counter start, which the previous run of the same static binary used to leave in L1D (same physical pages) and the scrub now evicts, and possibly arrA's lines missing again after the first store moves each page from the shared zero page to a fresh page (both inferred, not measured). Warm 0. The cold misses cost little, most likely hidden by the prefetcher and the overlap.
-- Warm-up changes only cache and predictor state (197 to 0 misses, 23 to 7 mispredicts, about 8% fewer cycles); instructions and branches are the same.
+- Only the cold L1D store-miss median moved beyond the REPEATABILITY.md tolerance (187 to 154; runs 114-207, so the old value is inside the new range). DPcvt is one of the directories whose cold L1D miss counts on freshly written data vary from run to run (REPEATABILITY.md finding 2); read L1D numbers from the warm runs. Cold cycles +1.0%, warm +0.2%; mispredicts unchanged (25 cold, 7 warm).
+- Instructions: 4,096 x 9 = 36,864 plus 60 (6 per outer pass, loop() entry/exit, the call, the `fcvtzs` and counter start/stop); identical cold and warm. Branches: 4,096 back-edges plus 12.
+- Mispredicts: warm 7 (runs 6-7), all conditional, about one per inner-loop exit (the 1,024-iteration trip count is not learned) plus 3. The old notes guessed the extra warm ones came from a return mispredicted after the warm-up longjmp; return_mispredicts is 0, so that guess is wrong. Cold 25 (runs 6-82): every cold run starts from the scrub's fixed state and relearns loop()'s branches and the call and counter path.
+- Cycles: warm 1.20 per element (runs 4,887-5,004), within 7% of the 9/8 front-end bound; the 10-cycle per-element conversion chain does not show, so independent elements overlap as intended. 3 FP ops per 1.20 cycles is about 2.5 per cycle, under the 4 FP pipes. Cold is 1.32 per element, 490 cycles slower than warm: the extra mispredicts plus the cold instruction cache and L1D.
+- L1D cold: 187 load misses and 154 store misses for the 32 lines of arrA, about 5-6 of each per line. The old notes guessed the extra load misses were stack, constant-pool and libc lines; the store-miss count, of the same size as the load misses, points instead to arrA's own lines being counted several times, since both counters count every load or store to a line that is missing or still in flight (COUNTERS.md; inferred). Warm 0 and 0. The cold misses cost little, most likely hidden by the prefetcher and the overlap.
+- Warm-up changes only cache and predictor state (187 to 0 load misses, 25 to 7 mispredicts, about 9% fewer cycles); instructions and branches are the same.
 
 ## Verdict
-OK. The scalar loop (the authors' OPT=-O2, no NEON) converts each float to double and back (`fcvt d,s`, `fmul d`, `fcvt s,d`) in 9 instructions per element and runs at 1.20 cycles warm (IPC 7.54) inside the ROI, close to the front-end bound and about the same as DP1f, so the conversions are fully overlapped across independent elements as a data-parallel loop should be; it measures conversion throughput as scalar ILP, not conversion latency or SIMD. The scrub re-measurement does not change this verdict: it raises only the cold numbers (mispredicts and cold-cache misses), and warm moves by 0.8%.
+**OK.**
+
+OK criterion (from "Float/Double Conversion" in the description and the source): (1) loop() inside the ROI converts every element float -> double -> float (`fcvt d,s`, `fmul d`, `fcvt s,d`) with no dependence between elements, FP loads/stores = 1 / 1 per element (simd_loads and simd_stores match results/DPcvt.loop.s); (2) independent elements overlap: warm cycles per element <= 1.3 x the front-end bound of 9/8 = 1.125 (<= 1.46), far below the ~10-cycle conversion chain of one element. As for DP1d, I assumed "simple data parallel" means the loop's own issue rate should set the speed.
+- (1) pass, cold and warm: both `fcvt` and the double `fmul` per element in results/DPcvt.loop.s; simd_loads 4,101 and simd_stores 4,096 exact.
+- (2) pass: 1.20 warm, 1.32 cold.
+
+OK (unchanged by the primed re-measurement). The scalar loop (the authors' OPT=-O2, no NEON) converts each float to double and back in 9 instructions per element and runs at 1.20 cycles warm (IPC 7.52) inside the ROI, close to the front-end bound and about the same as DP1f, so the conversions are fully overlapped across independent elements as a data-parallel loop should be; it measures conversion throughput as scalar ILP, not conversion latency or SIMD.

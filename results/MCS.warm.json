@@ -13,46 +13,94 @@
  "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
  "reps": 5,
  "warmup": 1,
+ "scrub": true,
+ "priming_run": true,
+ "scrub_params": {
+  "cmd": "taskset -c 7 bp_scrub/bp_scrub",
+  "report": "bp_scrub: 4 cycles x (32 random passes x 128 chunks + 8 training passes x 16 chunks) + 0 biased passes = 17301504 conditional branches in 41.19 ms"
+ },
  "counter_groups": [
   "0x02,0x8c,0x8d,0xcb",
-  "0x02,0x8c,0xbf"
+  "0x02,0x8c,0xbf",
+  "0x02,0x8c,0xc0,0xa8",
+  "0x02,0x8c,0xdb,0xc4",
+  "0x02,0x8c,0xc5,0xc6",
+  "0x02,0x8c,0xc8,0xca",
+  "0x02,0x8c,0x90,0x08",
+  "0x02,0x8c,0x95,0x96",
+  "0x02,0x8c,0x98,0x99"
  ],
+ "event_names": {
+  "0x02": "cycles",
+  "0x8c": "instructions",
+  "0x8d": "branches",
+  "0xcb": "branch_mispredicts",
+  "0xbf": "l1d_load_misses",
+  "0xc0": "l1d_store_misses",
+  "0xa8": "l1d_writebacks",
+  "0xdb": "l1i_demand_misses",
+  "0xc4": "mem_order_violations",
+  "0xc5": "cond_mispredicts",
+  "0xc6": "indirect_mispredicts",
+  "0xc8": "return_mispredicts",
+  "0xca": "indirect_call_mispredicts",
+  "0x90": "taken_branches",
+  "0x08": "data_table_walks",
+  "0x95": "int_loads",
+  "0x96": "int_stores",
+  "0x98": "simd_loads",
+  "0x99": "simd_stores"
+ },
  "multiplexed": false,
  "median": {
-  "cycles": 136423,
-  "instructions": 114722,
-  "branches": 8197,
-  "branch_mispredicts": 1,
-  "l1d_load_misses": 0
+  "cycles": 136626,
+  "instructions": 114735,
+  "branches": 8199,
+  "branch_mispredicts": 7,
+  "l1d_load_misses": 0,
+  "l1d_store_misses": 10708,
+  "l1d_writebacks": 5793,
+  "l1i_demand_misses": 1,
+  "mem_order_violations": 0,
+  "cond_mispredicts": 7,
+  "indirect_mispredicts": 0,
+  "return_mispredicts": 0,
+  "indirect_call_mispredicts": 0,
+  "taken_branches": 8196,
+  "data_table_walks": 0,
+  "int_loads": 4,
+  "int_stores": 3,
+  "simd_loads": 0,
+  "simd_stores": 73728
  },
  "runs": {
   "cycles": [
-   136123,
-   136584,
-   136423,
-   136394,
-   136691
+   136769,
+   135855,
+   136160,
+   136626,
+   136844
   ],
   "instructions": [
-   114722,
-   114722,
-   114722,
-   114722,
-   114722
+   114735,
+   114735,
+   114735,
+   114735,
+   114735
   ],
   "branches": [
-   8197,
-   8197,
-   8197,
-   8197,
-   8197
+   8199,
+   8199,
+   8199,
+   8199,
+   8199
   ],
   "branch_mispredicts": [
-   1,
-   1,
-   1,
-   1,
-   1
+   8,
+   7,
+   7,
+   7,
+   6
   ],
   "l1d_load_misses": [
    0,
@@ -60,6 +108,104 @@
    0,
    0,
    0
+  ],
+  "l1d_store_misses": [
+   10743,
+   10708,
+   10707,
+   10718,
+   10671
+  ],
+  "l1d_writebacks": [
+   5772,
+   5793,
+   5801,
+   5785,
+   5804
+  ],
+  "l1i_demand_misses": [
+   0,
+   0,
+   1,
+   1,
+   1
+  ],
+  "mem_order_violations": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "cond_mispredicts": [
+   4,
+   7,
+   7,
+   8,
+   5
+  ],
+  "indirect_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "return_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "indirect_call_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "taken_branches": [
+   8196,
+   8196,
+   8196,
+   8196,
+   8196
+  ],
+  "data_table_walks": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "int_loads": [
+   4,
+   4,
+   4,
+   4,
+   4
+  ],
+  "int_stores": [
+   3,
+   3,
+   3,
+   3,
+   3
+  ],
+  "simd_loads": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "simd_stores": [
+   73728,
+   73728,
+   73728,
+   73728,
+   73728
   ]
  }
 }

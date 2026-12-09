@@ -20,6 +20,13 @@
 # so each counted run starts from the same predictor state. Recorded in the JSON as "scrub".
 #   M1_SCRUB=0 ./run_m1.sh ED1        # old behavior: no scrub (the JSON says "scrub": false)
 #   M1_SCRUB_ARGS="..."               # bp_scrub arguments (default: none = its validated defaults)
+#
+# Priming run (default on): right after the build, the benchmark runs once uncounted and its
+# output is thrown away, so no counted run is the first run of a freshly built binary (that
+# run was often slower: colder L2/system cache, first mappings; results/REPEATABILITY.md).
+# Every counted cold run is then "a fresh process, after the scrub, of a binary that has run
+# before". Recorded in the JSON as "priming_run".
+#   M1_PRIME=0 ./run_m1.sh ED1        # no priming run (the JSON says "priming_run": false)
 set -euo pipefail
 
 DIR=${1:?usage: ./run_m1.sh DIR [REPS] [WARMUP]}
@@ -33,6 +40,9 @@ LOCK=/var/lib/m1lab/runner.lock
 SCRUB=${M1_SCRUB:-1}
 [[ "$SCRUB" =~ ^[01]$ ]] || { echo "M1_SCRUB must be 0 or 1, got $SCRUB" >&2; exit 2; }
 SCRUB_ARGS=${M1_SCRUB_ARGS:-}
+PRIME=${M1_PRIME:-1}
+[[ "$PRIME" =~ ^[01]$ ]] || { echo "M1_PRIME must be 0 or 1, got $PRIME" >&2; exit 2; }
+export M1_PRIME_USED=$PRIME
 
 cd "$(dirname "$0")"
 [ -f "$DIR/bench.c" ] || { echo "no $DIR/bench.c" >&2; exit 2; }
@@ -42,9 +52,22 @@ if [ -z "${M1ROI_LOCKED:-}" ] && [ -e "$LOCK" ]; then
   M1ROI_LOCKED=1 exec flock "$LOCK" "$0" "$@"
 fi
 
-# Two counter groups of at most 4 events, so the kernel never multiplexes them:
-#   0x02 cycles, 0x8c instructions, 0x8d branches, 0xcb branch mispredicts, 0xbf L1D load misses
-EVGROUPS=("0x02,0x8c,0x8d,0xcb" "0x02,0x8c,0xbf")
+# Nine counter groups of at most 4 events, so the kernel never multiplexes them. Every group
+# has 0x02 cycles and 0x8c instructions; the JSON takes those two from the first group.
+#   1: 0x8d branches, 0xcb branch mispredicts      2: 0xbf L1D load misses
+#   3: 0xc0 L1D store misses, 0xa8 L1D writebacks (64-byte units)
+#   4: 0xdb L1I demand misses, 0xc4 memory-order violations
+#   5: 0xc5 conditional mispredicts, 0xc6 indirect mispredicts (incl. returns; 0xc5 + 0xc6 = 0xcb)
+#   6: 0xc8 return mispredicts, 0xca indirect-call mispredicts (both are part of 0xc6)
+#   7: 0x90 taken branches, 0x08 data page-table walks (= L2 TLB data misses)
+#   8: 0x95 integer loads, 0x96 integer stores     9: 0x98 SIMD/FP loads, 0x99 SIMD/FP stores
+# Each event was validated against a known count: see results/COUNTERS.md, which also lists
+# which events can share a group (e.g. at most 3 of the branch/miss/load-store-type events,
+# which all need counters 5-7; only one of 0x96, 0x97, 0x9a, 0x9b, 0x01, which need counter 7).
+EVGROUPS=("0x02,0x8c,0x8d,0xcb" "0x02,0x8c,0xbf"
+          "0x02,0x8c,0xc0,0xa8" "0x02,0x8c,0xdb,0xc4" "0x02,0x8c,0xc5,0xc6" "0x02,0x8c,0xc8,0xca"
+          "0x02,0x8c,0x90,0x08" "0x02,0x8c,0x95,0x96" "0x02,0x8c,0x98,0x99")
+export M1_EVGROUPS="${EVGROUPS[*]}"   # for the checks below: every event of every group
 
 mkdir -p results
 (cd "$DIR" && make -s clean && make -s)
@@ -70,6 +93,13 @@ if [ "$SCRUB" = 1 ]; then
   M1_SCRUB_DESC=$(BP_SCRUB_VERBOSE=1 taskset -c "$CPU" ./bp_scrub/bp_scrub $SCRUB_ARGS 2>&1 >/dev/null)
 fi
 
+# Priming run: once, uncounted (output discarded), same CPU, same warm-up setting, after a scrub.
+if [ "$PRIME" = 1 ]; then
+  [ "$SCRUB" = 1 ] && taskset -c "$CPU" ./bp_scrub/bp_scrub $SCRUB_ARGS
+  (cd "$DIR" && M1ROI_EVENTS="${EVGROUPS[0]}" M1ROI_WARMUP="$WARMUP" taskset -c "$CPU" ./bench > /dev/null) \
+    || { echo "$DIR: priming run failed" >&2; exit 3; }
+fi
+
 RAW=$(mktemp)
 trap 'rm -f "$RAW"' EXIT
 for g in "${EVGROUPS[@]}"; do
@@ -86,12 +116,28 @@ done
 python3 - "$DIR" "$REPS" "$RAW" "$WARMUP" "$OUT" <<'EOF'
 import json, os, platform, statistics, subprocess, sys
 d, reps, raw, warmup, outname = sys.argv[1], int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), sys.argv[5]
+# JSON key of each raw event (validated in results/COUNTERS.md). The first five keep their
+# old names and meaning; an event not listed here is stored under its raw number.
 NAMES = {'0x02': 'cycles', '0x8c': 'instructions', '0x8d': 'branches',
-         '0xcb': 'branch_mispredicts', '0xbf': 'l1d_load_misses'}
+         '0xcb': 'branch_mispredicts', '0xbf': 'l1d_load_misses',
+         '0xc0': 'l1d_store_misses',          # store instructions that miss L1D (non-speculative)
+         '0xa8': 'l1d_writebacks',            # dirty data written back from L1D, in 64-byte halves
+         '0xdb': 'l1i_demand_misses',         # fetches that miss L1I (prefetched lines not counted)
+         '0xc4': 'mem_order_violations',      # a load ran before an older store to its address
+         '0xc5': 'cond_mispredicts',          # b.cond, cbz/cbnz, tbz/tbnz
+         '0xc6': 'indirect_mispredicts',      # br, blr and ret; cond + indirect = branch_mispredicts
+         '0xc8': 'return_mispredicts',        # ret (part of indirect_mispredicts)
+         '0xca': 'indirect_call_mispredicts', # blr (part of indirect_mispredicts)
+         '0x90': 'taken_branches',
+         '0x08': 'data_table_walks',          # data page-table walks = L2 TLB data misses
+         '0x95': 'int_loads', '0x96': 'int_stores',      # load/store instructions (ldp = 1)
+         '0x98': 'simd_loads', '0x99': 'simd_stores'}    # SIMD and FP (q, d, s registers)
+want_groups = os.environ.get('M1_EVGROUPS', '').split()
 runs = {}            # event name -> counts, one per run
 owner = {}           # event name -> the group it is taken from (cycles, instructions: the first)
 cpus, mux, warms = set(), False, set()
 groups = []
+nruns = {}           # group -> number of runs seen
 for ln in open(raw):
     g, js = ln.split(' ', 1)
     r = json.loads(js)
@@ -100,14 +146,23 @@ for ln in open(raw):
     warms.add(r.get('warmup', 0))
     if g not in groups:
         groups.append(g)
+    nruns[g] = nruns.get(g, 0) + 1
     for ev, n in r['events'].items():
         name = NAMES.get(ev, ev)
         if owner.setdefault(name, g) == g:
             runs.setdefault(name, []).append(n)
-# Refuse to save a results file that cannot be trusted.
+# Refuse to save a results file that cannot be trusted: every event of every group asked
+# for (EVGROUPS), each with one count per run.
 want_cpu = int(os.environ.get('M1_CPU', '7'))
-problems = [f'missing event {n} (got {sorted(runs)})' for n in NAMES.values()
+want_names = []
+for g in want_groups or groups:
+    for ev in g.split(','):
+        if NAMES.get(ev, ev) not in want_names:
+            want_names.append(NAMES.get(ev, ev))
+problems = [f'missing event {n} (got {sorted(runs)})' for n in want_names
             if len(runs.get(n, [])) != reps]
+problems += [f'group {g} ran {nruns.get(g, 0)} times, expected {reps}' for g in want_groups
+             if nruns.get(g, 0) != reps]
 if cpus != {want_cpu}:
     problems.append(f'ran on CPUs {sorted(cpus)}, expected [{want_cpu}]')
 if mux:
@@ -137,11 +192,14 @@ out = {
     # Branch predictor scrub before every counted run (M1_SCRUB, default 1): bp_scrub's
     # arguments ("" = its validated defaults) and its own report of what it ran and how long.
     'scrub': os.environ.get('M1_SCRUB', '1') == '1',
+    'priming_run': os.environ.get('M1_PRIME_USED', '0') == '1',
     'scrub_params': ({'cmd': ('taskset -c %s bp_scrub/bp_scrub %s' % (os.environ.get('M1_CPU', '7'),
                                                                      os.environ.get('M1_SCRUB_ARGS', ''))).strip(),
                       'report': os.environ.get('M1_SCRUB_DESC', '')}
                      if os.environ.get('M1_SCRUB', '1') == '1' else None),
     'counter_groups': groups,
+    # raw event number -> its key in median/runs (results/COUNTERS.md says what each counts)
+    'event_names': {ev: NAMES.get(ev, ev) for g in groups for ev in g.split(',')},
     'multiplexed': mux,
     'median': {k: statistics.median(v) for k, v in runs.items()},
     'runs': runs,
@@ -153,4 +211,7 @@ m = out['median']
 print(f"{outname}: cycles {m['cycles']:.0f}  instructions {m['instructions']:.0f}  IPC {m['instructions'] / m['cycles']:.2f}"
       f"  branches {m.get('branches', 0):.0f}  mispredicts {m.get('branch_mispredicts', 0):.0f}"
       f"  L1D load misses {m.get('l1d_load_misses', 0):.0f}  (cpu {sorted(cpus)}, multiplexed {mux}, scrub {out['scrub']})")
+rest = [k for k in m if k not in ('cycles', 'instructions', 'branches', 'branch_mispredicts', 'l1d_load_misses')]
+if rest:
+    print('  ' + '  '.join(f'{k} {m[k]:.0f}' for k in rest))
 EOF

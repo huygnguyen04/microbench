@@ -14,29 +14,72 @@
  "reps": 5,
  "warmup": 1,
  "scrub": true,
+ "priming_run": true,
  "scrub_params": {
   "cmd": "taskset -c 7 bp_scrub/bp_scrub",
-  "report": "bp_scrub: 4 cycles x (32 random passes x 128 chunks + 8 training passes x 16 chunks) + 0 biased passes = 17301504 conditional branches in 41.18 ms"
+  "report": "bp_scrub: 4 cycles x (32 random passes x 128 chunks + 8 training passes x 16 chunks) + 0 biased passes = 17301504 conditional branches in 41.19 ms"
  },
  "counter_groups": [
   "0x02,0x8c,0x8d,0xcb",
-  "0x02,0x8c,0xbf"
+  "0x02,0x8c,0xbf",
+  "0x02,0x8c,0xc0,0xa8",
+  "0x02,0x8c,0xdb,0xc4",
+  "0x02,0x8c,0xc5,0xc6",
+  "0x02,0x8c,0xc8,0xca",
+  "0x02,0x8c,0x90,0x08",
+  "0x02,0x8c,0x95,0x96",
+  "0x02,0x8c,0x98,0x99"
  ],
+ "event_names": {
+  "0x02": "cycles",
+  "0x8c": "instructions",
+  "0x8d": "branches",
+  "0xcb": "branch_mispredicts",
+  "0xbf": "l1d_load_misses",
+  "0xc0": "l1d_store_misses",
+  "0xa8": "l1d_writebacks",
+  "0xdb": "l1i_demand_misses",
+  "0xc4": "mem_order_violations",
+  "0xc5": "cond_mispredicts",
+  "0xc6": "indirect_mispredicts",
+  "0xc8": "return_mispredicts",
+  "0xca": "indirect_call_mispredicts",
+  "0x90": "taken_branches",
+  "0x08": "data_table_walks",
+  "0x95": "int_loads",
+  "0x96": "int_stores",
+  "0x98": "simd_loads",
+  "0x99": "simd_stores"
+ },
  "multiplexed": false,
  "median": {
-  "cycles": 17833,
+  "cycles": 17896,
   "instructions": 39927,
   "branches": 2088,
-  "branch_mispredicts": 6,
-  "l1d_load_misses": 1
+  "branch_mispredicts": 4,
+  "l1d_load_misses": 0,
+  "l1d_store_misses": 0,
+  "l1d_writebacks": 6,
+  "l1i_demand_misses": 1,
+  "mem_order_violations": 0,
+  "cond_mispredicts": 6,
+  "indirect_mispredicts": 0,
+  "return_mispredicts": 0,
+  "indirect_call_mispredicts": 0,
+  "taken_branches": 2052,
+  "data_table_walks": 0,
+  "int_loads": 16391,
+  "int_stores": 6,
+  "simd_loads": 0,
+  "simd_stores": 0
  },
  "runs": {
   "cycles": [
-   17979,
-   17833,
-   18060,
-   17829,
-   17830
+   17864,
+   17938,
+   17915,
+   17859,
+   17896
   ],
   "instructions": [
    39927,
@@ -53,17 +96,115 @@
    2088
   ],
   "branch_mispredicts": [
+   4,
+   4,
+   5,
    6,
+   4
+  ],
+  "l1d_load_misses": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "l1d_store_misses": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "l1d_writebacks": [
+   8,
+   6,
+   12,
+   3,
+   0
+  ],
+  "l1i_demand_misses": [
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "mem_order_violations": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "cond_mispredicts": [
+   5,
    7,
+   6,
+   5,
+   7
+  ],
+  "indirect_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "return_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "indirect_call_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "taken_branches": [
+   2052,
+   2052,
+   2052,
+   2052,
+   2052
+  ],
+  "data_table_walks": [
+   0,
+   0,
+   0,
+   1,
+   0
+  ],
+  "int_loads": [
+   16391,
+   16391,
+   16391,
+   16391,
+   16391
+  ],
+  "int_stores": [
+   6,
+   6,
    6,
    6,
    6
   ],
-  "l1d_load_misses": [
-   1,
+  "simd_loads": [
    0,
-   3,
-   2,
+   0,
+   0,
+   0,
+   0
+  ],
+  "simd_stores": [
+   0,
+   0,
+   0,
+   0,
    0
   ]
  }

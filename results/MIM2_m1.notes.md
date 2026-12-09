@@ -28,29 +28,39 @@ In main() the memset (`.plt+0x30`) comes before `_setjmp` and the two `__ioctl` 
 
 ## Counters that matter
 - **cycles** show the coalescing: with every line access missing L1D, the cost follows the number of distinct lines fetched from L2, about 2 cycles per line. MIM2_m1 fetches 49,664 lines per ROI (6 per iteration, 8 in the split pass) against MIM_m1's 65,536 (0.758 as many), so its cycles should be about 0.76 of MIM_m1's for the same loads and instructions: measured 0.769.
-- **l1d_load_misses** shows the test is happening (one miss per load, 65,536 per ROI; in MIM2 it was 144 cold, 0 warm), but it counts load instructions, so both loads of a pair count and it cannot show the coalescing itself. instructions and branches are identical to MIM_m1's (164,755 and 8,232), which makes the cycle comparison direct.
+- **l1d_load_misses** shows the test is happening (one miss per load, 65,536 per ROI; in MIM2 it was 136 cold, 0 warm), but it counts load instructions, so both loads of a pair count and it cannot show the coalescing itself (COUNTERS.md: a load to a line still being fetched counts again). instructions and branches are identical to MIM_m1's (164,755 and 8,232), which makes the cycle comparison direct.
+- Exact counts match results/MIM2_m1.loop.s (identical to MIM_m1's): int_loads 65,543 = 65,536 separate `ldr w` (no `ldp` for the pairs) + 3 epilogue + 4 ROI; taken_branches 8,196 = 32 x 255 + 31 + 5. No new counter counts line fills (0xd3-like L1D fill events were not validated), so the 6-vs-8-line difference is still read from cycles. data_table_walks 0; l1d_writebacks 415 cold, 71 warm (as in MIM_m1, small).
 - L1 dTLB misses (0xc1), measured once outside measure_on_m1.sh (5 runs each, cold and warm, CPU 7 under the m1lab lock, temp folder on the M1 deleted): 280-315 per ROI cold, 8-39 warm: no TLB cost.
 - Not measured, by name only: L1D line fills or L2 data accesses (would show 6 vs 8 lines per iteration directly), L1D outstanding-miss occupancy (the memory-level parallelism itself), L1D prefetch requests.
 
 ## Expected vs measured
-Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per iteration = one inner iteration (8 loads). The ROI of MIM2_m1 has 8,192 iterations, MIM2's 2,048, so compare per iteration. Warm = one uncounted pass of the ROI first. The first column is the original MIM2, cold, from results/MIM2.json (zero page); the last column is MIM_m1 warm, the matched sibling with 8 distinct lines.
+Medians of 5 runs per counter group (9 groups), CPU 7 at 2.988 GHz, branch predictor scrubbed before each run, no multiplexing. Per iteration = one inner iteration (8 loads). The ROI of MIM2_m1 has 8,192 iterations, MIM2's 2,048, so compare per iteration. Warm = one uncounted pass of the ROI first. The first column is the original MIM2, cold, from results/MIM2.json (zero page); the last column is MIM_m1 warm, the matched sibling with 8 distinct lines (both re-measured the same day the same way).
 
 | Metric | Original MIM2 cold | Expected | Measured cold | Measured warm | MIM_m1 warm (8 lines) |
 |---|---|---|---|---|---|
 | Loop iterations per ROI | 2,048 | 8,192 | 8,192 | 8,192 | 8,192 |
 | Instructions / iteration | 19.50 (39,942) | 20.1 (~164,800 per ROI) | 20.11 (164,755) | 20.11 (164,755) | 20.11 (164,755) |
 | Branches / iteration | 1.020 (2,088) | 1.005 (~8,232) | 1.005 (8,232) | 1.005 (8,232) | 1.005 (8,232) |
-| Mispredicts / iteration | 0.016 (33) | ~0 (1-33 per ROI) | 0.004 (33) | 0.004 (33) | 0.004 (34) |
-| Cycles / iteration | 9.09 (18,624) | ~12.5 (~102K per ROI) | 12.36 (101,229) | 12.31 (100,855) | 16.02 (131,210) |
-| L1D load misses per ROI | 144 | ~64,500 (98-99% of 65,536) | 65,539 (100%) | 65,533 (100%) | 65,494 |
-| IPC | 2.14 | ~1.6 | 1.63 | 1.63 | 1.26 |
+| Mispredicts / iteration | 0.005 (11) | ~0 (1-33 per ROI) | 0.005 (40; 37-42) | 0.004 (35; 34-35) | 0.004 (35) |
+| Cycles / iteration | 9.10 (18,632) | ~12.5 (~102K per ROI) | 12.57 (102,998) | 12.31 (100,873) | 16.02 (131,224) |
+| L1D load misses per ROI | 136 | ~64,500 (98-99% of 65,536) | 65,475 (99.9%) | 65,532 (100%) | 65,541 |
+| Integer loads (int_loads) per ROI | 16,391 | ~65,550 | 65,543 | 65,543 | 65,543 |
+| IPC | 2.14 | ~1.6 | 1.60 | 1.63 | 1.26 |
+
+Re-measured 2026-12-08 with 9 counter groups and the scrub (results/COUNTERS.md); previous medians: cold 101,229 cycles, 33 mispredicts; warm 100,855 cycles, 33 mispredicts (unscrubbed). Cold cycles +1.7% and mispredicts 33 -> 40 cold (+21%), 33 -> 35 warm (+6%): the scrub (MIM_m1, also scrubbed, shows 35-38 too); the cold runs also fell over the set (104,526 down to 102,031), see below. Warm cycles moved by 0.02%.
 
 - Instructions and branches match the compiled loop exactly (8,192 x 20 + 32 x 27 + 51 = 164,755; 8,192 + 32 + 8 branches), identical to MIM_m1 and identical cold and warm (the memset takes the page faults before the ROI).
-- Every load misses L1D (65,533-65,539 of 65,536; the counter can count a few more than the loads, likely from the counter code or a load replayed), cold and warm, with both loads of each pair counted, as in MIM2's real-pages copy. The 1,536 lines per pass sit 16 per set in 96 sets, so these are capacity misses served by L2 (inferred from the 1.25 MB array), not set conflicts.
-- Coalescing: 12.31 cycles per iteration warm vs MIM_m1's 16.02 for the same 8 loads and the same instructions, a ratio of 0.769, close to the line ratio 49,664 / 65,536 = 0.758. Per distinct line: 2.03 cycles here vs 2.00 in MIM_m1. So the second load of each pair costs no extra L2 fill: it merges with the first one's outstanding miss, even though l1d_load_misses counts it. MIM2's real-pages copy showed the same ratio (12.45 vs 16.0).
-- Memory-level parallelism: 49,664 line misses x ~17 cycles / 100,855 cycles = about 8.4 line misses in flight on average, the same as MIM_m1 (8.5): the limit is the L1D miss handling (outstanding line misses or about 2 cycles per 128-byte fill), counted in lines, not loads; not the 8-cycle add chain.
-- Cold vs warm: the same within 0.4% (101,229 vs 100,855 cycles); the misses are the steady state of every pass, and the cold runs here were steady (101,063-101,800), unlike MIM_m1's first cold set.
-- Mispredicts: 33 per ROI, the 32 exits of the 256-trip inner loop plus one, not learned (0.4% of the ROI).
+- Every load misses L1D (65,467-65,539 of 65,536 over the runs), cold and warm, with both loads of each pair counted, as in MIM2's real-pages copy. The 1,536 lines per pass sit 16 per set in 96 sets, so these are capacity misses served by L2 (inferred from the 1.25 MB array), not set conflicts.
+- Coalescing: 12.31 cycles per iteration warm vs MIM_m1's 16.02 for the same 8 loads and the same instructions, a ratio of 0.769 (cold 0.782), close to the line ratio 49,664 / 65,536 = 0.758. Per distinct line: 2.03 cycles here vs 2.00 in MIM_m1. So the second load of each pair costs no extra L2 fill: it merges with the first one's outstanding miss, even though l1d_load_misses counts it. MIM2's real-pages copy showed the same ratio (12.45 vs 16.0).
+- Memory-level parallelism: 49,664 line misses x ~17 cycles / 100,873 cycles = about 8.4 line misses in flight on average, the same as MIM_m1 (8.5): the limit is the L1D miss handling (outstanding line misses or about 2 cycles per 128-byte fill), counted in lines, not loads; not the 8-cycle add chain.
+- Cold vs warm: cold is 2.1% slower (102,998 vs 100,873 cycles) with the same misses (the steady state of every pass). The cold runs fell steadily over the set, 104,526, 103,501, 102,998, 102,242, 102,031 (the first unscrubbed set was flat at 101,063-101,800; MIM_m1's first unscrubbed cold set fell the same way); cause not determined, and the warm runs are flat (100,835-100,905).
+- Mispredicts: 35-40 per ROI (33 unscrubbed), all conditional: the 32 exits of the 256-trip inner loop plus a few, not learned (about 0.5% of the ROI).
 
 ## Verdict
-OK. With arr written before the ROI and the same spacing and size as MIM_m1, every load misses L1D (16 lines per used set, no set conflicts) and is served by L2, and the two coalescing pairs show up as intended: 12.3 cycles per iteration vs 16.0 for MIM_m1's 8 distinct lines, a ratio (0.77) that matches 6 vs 8 lines per iteration (0.76), at the same 2.0 cycles per line fill. The coalescing is visible in cycles only; l1d_load_misses counts both loads of each pair.
+**OK.**
+OK criterion (the same as MIM2's, from "8 Streams independent Memory Access -- 2 coalescing ops per iteration"): (1) loop() inside the ROI makes 8 independent loads per iteration, two pairs of them to the same 128-byte line as separate loads; (2) >= 80% of loads miss L1D in warm runs; (3) the coalescing shows: cycles per iteration 0.70-0.85 of the same loop with 8 distinct lines (MIM_m1).
+- (1) pass: 8 separate `ldr w`, offsets 641 and 961 ints next to 640 and 960 (results/MIM2_m1.loop.s; int_loads 65,543), inside the ROI.
+- (2) pass: 99.9% cold (65,475), 100% warm (65,532).
+- (3) pass: 0.782 cold (102,998 / 131,666), 0.769 warm (100,873 / 131,224).
+
+Unchanged by the re-measurement with 9 counter groups and the scrub; all three conditions pass. With arr written before the ROI and the same spacing and size as MIM_m1, every load misses L1D (16 lines per used set, no set conflicts) and is served by L2, and the two coalescing pairs show up as intended: 12.3 cycles per iteration vs 16.0 for MIM_m1's 8 distinct lines, a ratio (0.77) that matches 6 vs 8 lines per iteration (0.76), at the same 2.0 cycles per line fill. The coalescing is visible in cycles only; l1d_load_misses counts both loads of each pair.

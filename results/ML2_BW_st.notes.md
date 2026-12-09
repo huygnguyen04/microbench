@@ -20,23 +20,32 @@ The counted `bl loop` comes right after the two `__ioctl` calls (reset, start) a
 
 ## Counters that matter
 - **cycles** is the main one: the test worked (the loop is store-bandwidth limited) when cycles per iteration are clearly above those of the same loop with an L1D-resident footprint. Measured: 4.50 warm with the 1 MB footprint, 4.50 with a 64 KB footprint (throwaway variant below), so the bandwidth limit never shows.
-- **l1d_load_misses** is structurally blind here (3 per ROI, from the code around the call): the loop has no loads and the counter counts loads only. instructions (8 per iteration, plus exactly one per page fault cold) and branches (1) only confirm the loop ran as compiled; mispredicts are 1 per ROI (the loop exit).
-- Not measured yet, by name only: L1D store misses (whether these stores miss at all), L1D dirty-line writebacks and L2 accesses (the traffic this test is about), store-queue-full stall cycles (whether the stores ever back up), and minor page faults (the 63 cold faults). L1 dTLB misses (0xc1) would confirm that the 64 pages add no TLB cost.
+- **l1d_store_misses** shows that the stores do miss: 29,641 cold, 29,664 warm per ROI, 90.5% of the 32,768 stores (the same rate as the loads of the ML2 family on this array). **l1d_writebacks** (dirty 64-byte halves, results/COUNTERS.md): 28,330 cold, 29,520 warm, about one per store miss, since each line holds one stored struct per visit. So about 29.7K line fills and 29.5K dirty-half writebacks per ROI really reach L2, and the loop still runs at the speed of its 64 KB variant: the traffic is fully absorbed.
+- **l1d_load_misses** is structurally blind here (3 per ROI, from the code around the call): the loop has no loads. instructions (8 per iteration, plus exactly one per page fault cold) and branches (1) only confirm the loop ran as compiled; mispredicts are 1 per ROI cold, 9 warm (all conditional).
+- Exact counts match results/ML2_BW_st.loop.s: int_stores 32,771 = 32,768 `str` + 3 for the ROI code; int_loads 4 (ROI code only); taken_branches 32,772 = 32,767 taken `b.ne` + 5.
+- data_table_walks: 398 cold, 0 warm, with the 63 write faults inside the cold ROI (inferred). l1i_demand_misses 4 / 0, mem_order_violations 0.
+- Not measured yet, by name only: L2 accesses, store-queue-full stall cycles (whether the stores ever back up), and minor page faults (the 63 cold faults). data_table_walks is 0 warm, so the 64 pages add no TLB walks.
 
 ## Expected vs measured
-Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per iteration = one execution of the do-while body (one store), 32,768 per ROI. Warm = one uncounted pass of the ROI first.
+Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing, branch predictor scrubbed before each run. Per iteration = one execution of the do-while body (one store), 32,768 per ROI. Warm = one uncounted pass of the ROI first.
 
 | Metric | Expected | Measured cold | Measured warm |
 |---|---|---|---|
 | Loop iterations per ROI | 32,768 | 32,768 | 32,768 |
 | Instructions / iteration | 8 (+63-64 per ROI cold) | 8.0030 (262,243) | 8.0011 (262,180) |
 | Branches / iteration | 1 | 1.0002 (32,775) | 1.0002 (32,775) |
-| Mispredicts / iteration | ~0 (1-3 per ROI) | 0.00003 (1; all runs 1) | 0.00003 (1; all runs 1) |
-| Cycles / iteration | ~8 (3 if the stores cost nothing; 6-15 with store misses) | 4.67 (153,142) | 4.50 (147,550) |
+| Mispredicts / iteration | ~0 (1-3 per ROI) | 0.00003 (1) | 0.00027 (9) |
+| Cycles / iteration | ~8 (3 if the stores cost nothing; 6-15 with store misses) | 4.68 (153,306) | 4.50 (147,389) |
 | L1D load misses per ROI | ~0-10 (no loads) | 3 | 3 |
 | IPC | ~1.0 | 1.71 | 1.78 |
+| L1D store misses per ROI | ~28-29K | 29,641 (90.5%) | 29,664 (90.5%) |
+| L1D writebacks (64 B halves) per ROI | ~one per miss | 28,330 | 29,520 |
+| Data page-table walks per ROI | - | 398 | 0 |
+| int_stores / taken_branches per ROI | 32,768 / 32,767 + ROI code | 32,771 / 32,772 | 32,771 / 32,772 |
 
-- Instructions and branches match the compiled loop exactly: 8 x 32,768 = 262,144, plus 36 for the call and counter start/stop (warm), every run identical. Cold has exactly 63 more instructions than warm: one per write page fault on the 63 whole 16 KB pages of arr that nothing touched before the ROI (0x4b4000..0x5b0000), as in MCS and ML2 (ML2 also measured 63). They cost about 5,600 user cycles, about 89 per fault (cold 4.67 vs warm 4.50 cycles per iteration); the fault handling itself is kernel time and not counted.
+Re-measured 2026-12-08 with 9 counter groups and the scrub (results/COUNTERS.md); previous medians (no scrub): cold 153,142 cycles, 1 mispredict; warm 147,550 cycles, 1 mispredict. Cycles moved 0.1%; warm mispredicts 1 to 9 come from the scrub (about 100-150 cycles at most). The throwaway variants below were measured before, without the scrub, with 5 counters.
+
+- Instructions and branches match the compiled loop exactly: 8 x 32,768 = 262,144, plus 36 for the call and counter start/stop (warm), every run identical. Cold has exactly 63 more instructions than warm: one per write page fault on the 63 whole 16 KB pages of arr that nothing touched before the ROI (0x4b4000..0x5b0000), as in MCS and ML2 (ML2 also measured 63). They cost about 5,900 user cycles, about 94 per fault (cold 4.68 vs warm 4.50 cycles per iteration), with 398 table walks; the fault handling itself is kernel time and not counted.
 - Cycles are about half my central guess and the stores cost nothing measurable. Throwaway variants (temporary copies measured with measure_on_m1.sh, then deleted with their results, not committed):
 
   | Variant (only change) | Instructions / ROI | Cycles / ROI | Cycles / iteration |
@@ -47,10 +56,18 @@ Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per it
   | store replaced by an empty `asm` on lfsr (LFSR chain only, 5 instructions) | 163,871 | 131,104 (all runs) | 4.00 |
 
   So the LFSR chain alone is exactly 4 cycles per iteration (`sbfx` 1 + `and` 1 + `eor` with shifted operand 2; I assumed 3), adding the address computation and the store costs 0.5 cycles per iteration whatever the footprint (cause not determined; it is the same when every store hits L1D), and spreading the stores over 1 MB instead of 64 KB adds nothing (4.50 vs 4.50). The memset variant shows that all of the cold-warm difference is the 63 page faults.
-- Why no bandwidth limit: one store per 4.5 cycles is too slow to stress L2. If the stores miss L1D at about the rate ML2's real-pages run measured for loads over the same 1 MB LFSR walk (90.5%; no counter here can confirm it for stores), that is about one 128-byte fill plus one dirty writeback every 5 cycles, about 50 bytes per cycle of L1-L2 traffic, and with the ~18-cycle L2 latency only about 4 misses need to be in flight; the store queue absorbs that while the LFSR chain sets the pace. Unlike ML2, where each load's address waits for the previous load, nothing here waits for a store.
-- Warm-up changes only the 63 page faults (63 instructions, about 5.6K cycles); mispredicts (1) and L1D load misses (3) are the same both ways.
-- What a store-bandwidth test would need on the M1 (not done; it changes the benchmark): stores issued faster than one per 4.5 cycles, for example several independent LFSRs per iteration or a precomputed index array, so that the store queue fills and L2 fill/writeback bandwidth sets the pace; and a store-miss or L2-access counter to confirm the misses.
+- Why no bandwidth limit: one store per 4.5 cycles is too slow to stress L2. The stores miss L1D at 90.5% (29,664 store misses warm, the same rate ML2's real-pages run measured for loads over the same 1 MB LFSR walk), so that is one 128-byte fill every 4.97 cycles (25.8 B per cycle) plus one dirty 64 B half written back per fill (29,520), at most about 50 bytes per cycle of L1-L2 traffic, and with the ~18-cycle L2 latency only about 4 misses need to be in flight; the store queue absorbs that while the LFSR chain sets the pace. Unlike ML2, where each load's address waits for the previous load, nothing here waits for a store.
+- Warm-up changes only the 63 page faults (63 instructions, about 5.9K cycles, 398 table walks); store misses are the same both ways (29,641 vs 29,664). Cold has 1,190 fewer writebacks than warm, about one L1D's worth of lines (1,024), so the cold ROI's first fills evict mostly clean lines (inferred). Mispredicts are 1 cold, 9 warm (scrub).
+- What a store-bandwidth test needs on the M1 (it changes the benchmark, so it is done in [ML2_BW_st_m1](../ML2_BW_st_m1/)): stores issued faster than one per 4.5 cycles, for example several independent LFSRs per iteration, so that the store queue fills and L2 fill/writeback bandwidth sets the pace; l1d_store_misses and l1d_writebacks now confirm the misses.
 - Compared with ML2 (the latency-bound sibling, same LFSR and the same 1 MB arr): ML2 reads arr, so on Linux it reads the zero page (PROBLEM there); this benchmark only writes it, so its pages are real and the zero-page problem does not arise. But where ML2 with real pages is L2-latency-bound (24.2 cycles per iteration), this loop stays ALU-bound at 4.5.
 
 ## Verdict
-PROBLEM. The port is clean (builds unchanged, loop inside the ROI, counts match the compiled code exactly, cold differs from warm only by 63 page faults), but the loop is not bandwidth-limited on the M1: it runs at 4.50 cycles per iteration with the 1 MB footprint and at 4.50 with an L1D-resident 64 KB one, so it measures the 4-cycle LFSR ALU chain (plus 0.5 for the store), not L2 store bandwidth; and none of our five counters can show the store misses themselves.
+**PROBLEM.**
+OK criterion: (1) the stores go to L2: >= 80% of the 32,768 stores miss L1D warm (l1d_store_misses >= 26.2K); (2) the speed is set by L2 bandwidth: the 1 MB build is >= 10% slower than the same code on a 64 KB L1D-resident window with the same instructions (assumed threshold: about 10x the warm run-to-run spread, which is under 1%); (3) no address depends on a loaded value and all accesses are present in loop() inside the ROI (results/ML2_BW_st.loop.s).
+- (1) pass: 90.5% of the stores miss L1D cold (29,641) and warm (29,664), with 28,330 / 29,520 dirty 64 B halves written back.
+- (2) FAIL: 4.50 cycles per store warm on 1 MB vs 4.50 on the 64 KB window (throwaway variant); the cold 4.68 is the 63 page faults (a memset variant runs 4.50 cold). The loop is bound by its 4-cycle LFSR chain plus 0.5 for the store.
+- (3) pass: 8-instruction scalar loop, 32,771 integer stores (32,768 + 3), addresses from the LFSR only (loop() at 0x400c00, inside the ROI).
+
+PROBLEM: condition (2) fails. Unchanged; the old clause that no counter could show the store misses is gone (l1d_store_misses and l1d_writebacks now show the traffic, which strengthens the finding: about 29.7K fills and 29.5K writebacks per ROI cost nothing). The port is clean (counts match the compiled code exactly, cold differs from warm only by 63 page faults).
+Interpretation check: a reading of "B/W limited" as only "independent stores, not latency-bound" (the contrast with ML2_st) would pass (4.5 vs 28 cycles per step), and on a core whose L2 accepts fewer misses per cycle the same loop could be bandwidth-limited; but the description names bandwidth as the limiter, and on the M1 the 64 KB control shows memory sets nothing, so a simulator validated on it would learn the LFSR chain, not L2 store bandwidth. The design intent (independent stores over 1 MB) is intact; only the M1's L2 rate is too high for one LFSR. Use [ML2_BW_st_m1](../ML2_BW_st_m1/) for L2 store bandwidth.
+Warm results (N=1): warm runs are within 0.3% of each other and nothing in these notes shows the numbers still moving after one pass (one pass takes all the page faults); results/REPEATABILITY.md may re-measure them at a larger N.

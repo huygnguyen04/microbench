@@ -23,27 +23,36 @@ The counted call to `loop` comes right after the two `__ioctl` calls (reset, sta
 ## Counters that matter
 - **cycles**, together with **instructions** (IPC), is the main one: the test is about how many independent integer operations the core completes per cycle, so the result is cycles per iteration (or IPC), and "the test worked" means a steady IPC far above the 1 of a dependent chain (ED1: 0.57), here about 4.
 - **instructions** per iteration also checks what gcc did: 9 means the scalar 6-add loop, about 4.5 means the vectorized one (see Changes), about 0.01 would mean the loop was folded away.
-- branches (1 per iteration) and branch_mispredicts (about 1 per ROI) confirm loop control is cheap; l1d_load_misses only checks that memory plays no role (0).
-- Not measured yet, by name only: the number of integer ALU uops issued per cycle, and dispatch or rename stall cycles by cause, would show which part of the core caps the rate at about 4 instructions per cycle (see below), instead of inferring it from cycles.
+- branches (1 per iteration) and branch_mispredicts (1 cold) confirm loop control is cheap; taken_branches 4,100 = 4,095 taken `b.ne` + 5 ROI, matching the code: one taken branch per 9 instructions. int_loads 4, int_stores 3 (the ROI's own code) and l1d_load_misses 0: no memory access.
+- The integer ALU event 0x97 (validated in results/COUNTERS.md on this benchmark, not recorded by run_m1.sh) counted 32,798 = 32,786 + 12 ROI: 8 per iteration (6 accumulator adds, `add`, `cmp`), so the loop sustains 3.54 integer ALU operations per cycle, well below Firestorm's 6 integer ALUs. EI_m1 (8 accumulators, unrolled 4 times, one taken branch per 38 instructions) reaches 6.0 per cycle, so the cap here comes with the short loop body around one taken branch, not the ALU count (inferred from those two points; the front-end mechanism is not identified by our counters).
 
 ## Expected vs measured
-Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per-iteration values are divided by 4,096 source iterations. "First build" is the vectorized -O3 build before the fix (cold). Warm = one uncounted pass of the ROI first.
+Medians of 5 runs per counter group (9 groups, 45 runs per JSON), CPU 7 at 2.988 GHz, no multiplexing, branch predictor scrubbed before each run. Per-iteration values are divided by 4,096 source iterations. "First build" is the vectorized -O3 build before the fix (cold, unscrubbed). Warm = one uncounted pass of the ROI first.
 
 | Metric | Expected | First build, vectorized (cold) | Measured cold | Measured warm |
 |---|---|---|---|---|
 | Loop iterations per ROI | 4,096 | 2,048 vector passes (2 iterations each) | 4,096 | 4,096 |
 | Instructions / iteration | ~19 (16 adds) | 4.52 (18,500) | 9.01 (36,911) | 9.01 (36,911) |
 | Branches / iteration | 1 | 0.50 (2,056) | 1.00 (4,104) | 1.00 (4,104) |
-| Mispredicts / iteration | ~0 (~1 per ROI) | 0.0007 (3) | 0.0002 (1; runs 1, 1, 1, 1, 4) | 0.0002 (1; all runs 1) |
-| Cycles / iteration | ~3 | 1.21 (4,946) | 2.26 (9,255) | 2.26 (9,253) |
+| Taken branches / iteration | 1 | not measured | 1.00 (4,100) | 1.00 (4,100) |
+| Mispredicts / iteration | ~0 (~1 per ROI) | 0.0007 (3) | 0.0002 (1; runs 3, 3, 1, 1, 1) | 0.0020 (8; runs 5-8) |
+| Cycles / iteration | ~3 | 1.21 (4,946) | 2.26 (9,257) | 2.27 (9,279) |
 | L1D load misses per ROI | ~0 | 3 | 0 | 0 |
-| IPC | ~6 | 3.74 | 3.99 | 3.99 |
+| IPC | ~6 | 3.74 | 3.99 | 3.98 |
 
-Re-measured after the warm-up fix in m1_roi.h (commit 81ca23c): the earlier warm run skipped the warm-up pass.
+Re-measured 2026-12-08 with 9 counter groups and the scrub (results/COUNTERS.md); previous medians (no scrub): cold 9,255 cycles, 1 mispredict; warm 9,253 cycles, 1 mispredict.
 
-- Instructions: 9 per iteration instead of 19 because gcc merged the 16 accumulators into 6 (see Compiled loop); the remaining 47 instructions and 8 branches per ROI are the call, the loop prologue/epilogue and the counter start/stop code (13 instructions and 2 branches more than before the warm-up fix, from the out-of-line `m1_roi_end`). The first-build column was measured cold only, before the fix; cold runs were not affected by it.
-- Cycles and IPC: 2.26 cycles per iteration for 8 integer operations plus the loop branch, IPC 3.99, below the expected ~6. No latency chain explains it (every chain is one 1-cycle add per iteration). Side test (temporary copy on the M1, deleted afterwards, not committed): with empty `__asm__("" : "+r"(t1), ...)` statements to stop the merging, gcc kept all 16 adds (19 instructions per iteration), which ran at 4.02 cycles per iteration, IPC 4.73. So the M1 sustains about 4-4.7 instructions per cycle on this kind of loop, not the 6 integer ALUs x 1 add each; which limit applies (ALU issue, rename or front-end fetch around the taken branch) cannot be told from the five counters we measure.
-- Cold vs warm: the same (medians 9,255 vs 9,253; cycles 9,174-9,262 over all 10 runs), now with a real warm-up pass. Warm-up changes nothing because there is nothing to learn: no data in memory and one perfectly predictable loop branch whose single exit mispredict happens either way (one cold run showed 4, the rest 1). The earlier measurement (9,275 cold, 9,226 warm, both effectively cold) agrees within 0.5%.
+- Instructions: 9 per iteration instead of 19 because gcc merged the 16 accumulators into 6 (see Compiled loop); the remaining 47 instructions and 8 branches per ROI are the call, the loop prologue/epilogue and the counter start/stop code (including the out-of-line `m1_roi_end`).
+- Cycles and IPC: 2.26 cycles per iteration for 8 integer operations plus the loop branch, IPC 3.99, below the expected ~6. No latency chain explains it (every chain is one 1-cycle add per iteration). Side test (temporary copy on the M1, deleted afterwards, not committed): with empty `__asm__("" : "+r"(t1), ...)` statements to stop the merging, gcc kept all 16 adds (19 instructions per iteration), which ran at 4.02 cycles per iteration, IPC 4.73. EI_m1 later showed that the same kind of adds run at IPC 6.0 when one taken branch covers 38 instructions, so the ~4-4.7 cap belongs to short loop bodies, not to the integer ALUs (inferred).
+- Cold vs warm: cold runs 9,136-9,295, warm 9,238-9,323 (medians +0.0% and +0.3% on before). Warm-up changes nothing measurable: no data in memory and one perfectly predictable loop branch; the 3 cold L1I demand misses (0 warm) are loop()'s first fetch.
+- Warm mispredicts: 8 instead of 1, all conditional (return and indirect 0). Every warm run of the simple loops shows 8-10 since the scrub (ED1 10, EF 8, EM1 9, EM5 9), against 1-2 before it, so they come with the scrub (inferred; where in the ROI is not determined). They may be the ~20 cycles warm is now slower than cold (inferred).
 
 ## Verdict
-OK WITH NOTES. After turning off vectorization, the loop is a scalar loop of independent integer adds inside the ROI, running at a steady 2.26 cycles per iteration (IPC 3.99) cold and warm, so it measures integer throughput as intended; but gcc legally merges the 16 source accumulators into 6 (not the 8 desc.txt names), and the M1 reaches about 4 instructions per cycle here, not the ~6 expected.
+**PROBLEM.**
+OK criterion (from the description "Integer Execution -- 8 Independent computations per iteration" and the code): (1) loop() inside the ROI does 8 distinct, independent scalar integer adds per iteration (results/EI.loop.s; no NEON, no merged accumulators); (2) throughput-bound: >= 5 integer ALU operations per cycle (Firestorm has 6 integer ALUs); (3) loop control and memory do not interfere: <= 0.01 mispredicts per iteration and 0 L1D load misses.
+- (1) **fail**: 6 distinct adds per iteration (gcc merged the 16 source accumulators, whose start values repeat, into 6 sums), scalar after `-fno-tree-vectorize`.
+- (2) **fail**: 3.54 cold, 3.53 warm integer ALU ops per cycle (8 per iteration, counted by 0x97 in results/COUNTERS.md, / 2.260 and 2.265 cycles); the short loop body (one taken branch per 9 instructions) sets the rate, not the ALUs.
+- (3) pass: 0.0002 cold, 0.0020 warm mispredicts per iteration; 0 L1D load misses.
+
+Changed from OK WITH NOTES because the narrow criterion fails on conditions 1 and 2. After turning off vectorization the loop is a scalar loop of independent integer adds inside the ROI, at a steady 2.26 cycles per iteration (IPC 3.99) cold and warm, but it has 6 merged accumulators instead of 8 and runs at 3.5 integer operations per cycle, a limit of its short loop body, so it does not measure integer execution throughput. Use [EI_m1](../EI_m1/) for 8 independent adds per iteration and the integer ALU throughput limit.
+Interpretation check: a reading that ignores the exact count ("many independent adds") would let condition 1 pass with 6 chains, but condition 2 still fails: "Integer Execution" with independent computations (the throughput sibling of ED1/EM1's latency chains) cannot reasonably mean a rate set by the loop's taken branch, and EI_m1, with the same kind of adds and a longer body, reaches 6.0 per cycle. The source's 16 accumulators (more than the 8 named) also suggest the authors wanted at least 8 distinct chains. Nothing needs warming, so more warm-up passes are not expected to change it.

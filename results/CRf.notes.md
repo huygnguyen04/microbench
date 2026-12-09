@@ -20,30 +20,40 @@ loop() is 18 iterations of `mov w0, w1; add w1, w1, 1; bl fib; add w2, w2, w0; c
 In main() (loop() now at 0x400c88, fib at 0x400c20), the counted `bl loop` comes right after the two `__ioctl` calls (reset, start) and right before `m1_roi_end`, which stops the counters or, on a warm-up pass, longjmps back to the `_setjmp`, so it is inside the ROI. It still tests recursive calls and returns in the Fibonacci tree pattern (max depth 17).
 
 ## Counters that matter
-- **branches (0x8d)** and **instructions** confirm the recursion really runs: 37,989 and 120,799 match the Python model of the compiled code (37,983 and 120,770) to within the 6 branches and 29 instructions of counter code, i.e. exactly 6,764 calls and returns.
-- **cycles** show what a call costs: 6.43 cycles per call warm (IPC 2.78), 6.58 cold, close to CRd's 6.72. **branch_mispredicts** at 0.020 per call warm (135 per ROI, ~1.9 K cycles at ~14 each, 4% of the time) and 0.029 cold (194, untrained predictor) show that calls and returns predict well; the depth (17) never exceeds the 50-entry return address stack. "The test worked" here means exact instruction/branch counts and a low mispredict rate.
-- l1d_load_misses only checks that memory plays no role (0 cold, runs 0-2; 0 warm).
-- Not measured yet, by name only: return (indirect) mispredicts, to separate return misses from the beq/bne direction misses; taken branches; and store-to-load forwarding stalls, to see whether the stp/ldp save-restore chain or taken-branch throughput sets the ~6.1 non-mispredict cycles per call.
+- **branches (0x8d)**, **instructions** and **taken_branches (0x90)** confirm the recursion really runs: 37,989 and 120,799 match the Python model of the compiled code (37,983 and 120,770) to within the 6 branches and 29 instructions of counter code, i.e. exactly 6,764 calls and returns. taken_branches 21,894 match the compiled code exactly: 6,764 `bl` (6,746 in fib, 18 in loop) + 6,764 `ret` + 4,180 taken `beq` (the w19 == 1 exits) + 4,163 taken `bne` (6,746 calling iterations minus the 2,583 calls that leave through w19 == 0) + 1 `cbz` (i == 0) + 17 loop back-edges + the ROI code's 5. **int_loads** 13,533 and **int_stores** 13,532 also match exactly: 2 ldp / 2 stp per call (13,528), loop()'s own ldp/stp (results/CRf.loop.s), and the ROI code's 4 loads and 3 stores.
+- **return_mispredicts (0xc8)**: **0** cold and warm (indirect_mispredicts 0 too). The depth (17) stays inside the ~44-entry return stack (CRd_m1), so every return predicts; all misses are **cond_mispredicts** (185 cold, 138 warm): the beq/bne pattern of the Fibonacci tree.
+- **cycles** show what a call costs: 6.43 cycles per call warm (IPC 2.78), 6.57 cold, close to CRd's 6.71. Mispredicts take ~1.9 K cycles warm at ~14 each (4% of the time).
+- l1d_load_misses and l1d_store_misses only check that memory plays no role (1 and 0 cold, 0 warm). l1i_demand_misses: 6 cold, 1 warm, so the cold start of this ~15 us ROI is mostly predictor training, not instruction fetch.
 
 ## Expected vs measured
-Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing. Per-iteration = per fib call (6,764 calls in 18 outer iterations). Warm = one uncounted pass of the ROI first. Cold measured first, warm right after it.
+Medians of 5 runs per counter group, CPU 7 at 2.988 GHz, no multiplexing, branch predictor scrubbed before each run. Per-iteration = per fib call (6,764 calls in 18 outer iterations). Warm = one uncounted pass of the ROI first. Cold measured first, warm right after it.
 
 | Metric | Expected | Measured cold | Measured warm |
 |---|---|---|---|
 | Loop iterations per ROI | 6,764 fib calls (18 outer) | 6,764 | 6,764 |
 | Instructions / iteration | ~17.9 (120,770 + ~20) | 17.86 (120,799) | 17.86 (120,799) |
 | Branches / iteration | ~5.6 (37,983 + ~5) | 5.62 (37,989) | 5.62 (37,989) |
-| Mispredicts / iteration | 0.03-0.1 cold, 0.01-0.05 warm | 0.029 (194; runs 201, 193, 195, 194, 184) | 0.020 (135; runs 132-141) |
-| Cycles / iteration | 7-10 cold, 6-7 warm | 6.58 (44,536) | 6.43 (43,479) |
-| L1D load misses per ROI | 0-10 cold, 0 warm | 0 (runs 2, 0, 0, 0, 0) | 0 |
-| IPC | 2-2.5 cold, 2.5-3 warm | 2.71 | 2.78 |
+| Taken branches / iteration | ~3.2 | 3.24 (21,894) | 3.24 (21,894) |
+| Mispredicts / iteration | 0.03-0.1 cold, 0.01-0.05 warm | 0.028 (189; runs 184-212) | 0.020 (136; runs 130-139) |
+| of which return mispredicts per ROI | 0 | 0 | 0 |
+| Cycles / iteration | 7-10 cold, 6-7 warm | 6.57 (44,439) | 6.43 (43,483) |
+| L1D load misses per ROI | 0-10 cold, 0 warm | 1 (runs 0-1) | 0 |
+| L1I demand misses per ROI | (not estimated) | 6 | 1 |
+| IPC | 2-2.5 cold, 2.5-3 warm | 2.72 | 2.78 |
 
-Re-measured with the branch predictor scrub before every run (bp_scrub/REPORT.md, commit 7a862ae); the previous unscrubbed medians were: cold 43,308 cycles and 125 mispredicts (runs 192, 133, 125, 124, 122), L1D 2; warm 43,225 cycles and 122 mispredicts, L1D 0.
+Re-measured 2026-12-08 with 9 counter groups and the scrub (results/COUNTERS.md); previous medians (also scrubbed): cold 44,536 cycles and 194 mispredicts, warm 43,479 and 135. Before the scrub (commit 7a862ae) they were cold 43,308 and 125, warm 43,225 and 122.
 
-- Instructions and branches are identical cold and warm and match the model of the compiled code exactly (plus counter overhead). They are 13 and 2 higher than in the old JSON, which predates the m1_roi.h warm-up fix (81ca23c, more counter code in the ROI); that is not the scrub.
-- Cycles: ~6.1 per call outside mispredicts (warm: 43,479 - 135 x 14 = ~41.6 K) for ~3.2 taken branches and 2 stp + 2 ldp per call, about the same as CRd (6.2), which has the same shape.
-- Cold vs warm: with the scrub every cold run starts from the same untrained predictor and a cold L1I, so cold now shows the learning in every run: 194 mispredicts, the same as the old first cold run (192, 44.4 K cycles), where before the scrub the later cold runs had dropped to ~122 because the predictor kept what it learned in the previous process. Warm-up now saves 59 mispredicts and 1,057 cycles (2.4%, ~18 cycles per saved mispredict including the cold instruction fetch). That is still far below the cold-start cost I expected (7-10 cycles per call): the predictor learns most of the tree pattern within the 6,764 calls of one pass.
-- Warm 135 is 13 above the old 122; the 5-12 extra mispredicts that warm runs show in almost every directory with the scrub are the likely cause (inferred: the uncounted pass leaves `m1_roi_end` by longjmp, so a return is mispredicted after the scrub reset the return predictor). The remaining ~125 are the steady state: the beq/bne pattern of the Fibonacci tree is deterministic but too long for the predictor to learn completely.
+- No median moved by more than 3% (cycles -0.2% cold, 0.0% warm; mispredicts -2.6% and +0.7%). Instructions and branches are identical cold and warm and to the previous measurement, and match the model of the compiled code exactly (plus counter overhead).
+- Cycles: ~6.1 per call outside mispredicts (warm: 43,483 - 136 x 14 = ~41.6 K) for 3.24 taken branches and 2 stp + 2 ldp per call, about the same as CRd (6.2), which has the same shape.
+- Cold vs warm: every cold run starts from the scrub's untrained predictor, so cold shows the learning: 189 mispredicts. Warm-up saves 53 mispredicts and 956 cycles (2.2%), far below the cold-start cost I expected (7-10 cycles per call): the predictor learns most of the tree pattern within the 6,764 calls of one pass.
+- The warm runs still miss 136, all conditional. The old notes guessed that some of the warm mispredicts with the scrub came from a return mispredicted after the uncounted pass leaves `m1_roi_end` by longjmp; return_mispredicts is 0 in every warm run, so that guess is wrong. The ~136 are the steady state: the beq/bne pattern of the Fibonacci tree is deterministic but too long for the predictor to learn completely.
 
 ## Verdict
-OK WITH NOTES (unchanged by the scrub re-measurement; only the old note that "cold" was predictor-warm from the previous run is gone). CRf runs unchanged with loop() inside the ROI, and the instruction and branch counts match the compiled recursion exactly (6,764 calls, max depth 17), at 6.4-6.6 cycles per call with 0.020 (warm) to 0.029 (cold, scrubbed predictor) mispredicts per call. Note: gcc turns the second recursive call into a loop (also on x86).
+**OK.**
+
+OK criterion (from "Recursive control flow - Fibonacci" and the source, fib(0..17), at most 17 frames; the description gives no number, so I assumed the test is call/return handling in a tree-shaped call pattern): (1) the recursion runs inside the ROI exactly as compiled: instructions, branches, taken branches and int loads/stores match the compiled call tree (6,764 calls) to within the counter code; (2) depth 17 stays inside the ~44-entry return stack: return_mispredicts 0; (3) calls and returns set the speed: mispredicts x 14 cycles < 10% of the cycles and L1D load misses < 10 per ROI.
+- (1) pass, cold and warm (identical): 120,799 instructions vs 120,770 + counter code, 21,894 taken branches exact, int loads/stores 13,533 / 13,532 exact.
+- (2) pass: 0 cold, 0 warm.
+- (3) pass: cold 189 x 14 = 2.6 K of 44.4 K cycles (6%), warm 1.9 K of 43.5 K (4%); L1D load misses 1 cold, 0 warm.
+
+OK (was OK WITH NOTES; changed because no caveat is left). CRf runs unchanged with loop() inside the ROI; instructions, branches, taken branches, loads and stores match the compiled recursion exactly (6,764 calls, max depth 17), at 6.4-6.6 cycles per call with 0.020 (warm) to 0.028 (cold, scrubbed predictor) mispredicts per call, all conditional: return_mispredicts is 0, so the depth stays inside the return stack. The old note (gcc turns the second recursive call into a loop) is not a caveat: x86 -O3 does the same, and the counts above are those of the code that runs.

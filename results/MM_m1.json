@@ -1,6 +1,6 @@
 {
  "dir": "MM_m1",
- "desc": "Non-cache resident linked-list traversal\nM1 version of MM: the list is 192 MB (LEN 1048576, was 32768; the original 6 MB fits in the M1's 12 MB L2) and its nodes are linked in a seeded random order before the ROI (the original's constant 192-byte stride is followed by the prefetcher), so every node visit is a DRAM-latency pointer chase.",
+ "desc": "Non-cache resident linked-list traversal",
  "machine": {
   "host": "m1linux",
   "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
@@ -13,25 +13,73 @@
  "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
  "reps": 5,
  "warmup": 0,
+ "scrub": true,
+ "priming_run": true,
+ "scrub_params": {
+  "cmd": "taskset -c 7 bp_scrub/bp_scrub",
+  "report": "bp_scrub: 4 cycles x (32 random passes x 128 chunks + 8 training passes x 16 chunks) + 0 biased passes = 17301504 conditional branches in 41.21 ms"
+ },
  "counter_groups": [
   "0x02,0x8c,0x8d,0xcb",
-  "0x02,0x8c,0xbf"
+  "0x02,0x8c,0xbf",
+  "0x02,0x8c,0xc0,0xa8",
+  "0x02,0x8c,0xdb,0xc4",
+  "0x02,0x8c,0xc5,0xc6",
+  "0x02,0x8c,0xc8,0xca",
+  "0x02,0x8c,0x90,0x08",
+  "0x02,0x8c,0x95,0x96",
+  "0x02,0x8c,0x98,0x99"
  ],
+ "event_names": {
+  "0x02": "cycles",
+  "0x8c": "instructions",
+  "0x8d": "branches",
+  "0xcb": "branch_mispredicts",
+  "0xbf": "l1d_load_misses",
+  "0xc0": "l1d_store_misses",
+  "0xa8": "l1d_writebacks",
+  "0xdb": "l1i_demand_misses",
+  "0xc4": "mem_order_violations",
+  "0xc5": "cond_mispredicts",
+  "0xc6": "indirect_mispredicts",
+  "0xc8": "return_mispredicts",
+  "0xca": "indirect_call_mispredicts",
+  "0x90": "taken_branches",
+  "0x08": "data_table_walks",
+  "0x95": "int_loads",
+  "0x96": "int_stores",
+  "0x98": "simd_loads",
+  "0x99": "simd_stores"
+ },
  "multiplexed": false,
  "median": {
-  "cycles": 810021863,
+  "cycles": 810000037,
   "instructions": 8388649,
   "branches": 2097162,
   "branch_mispredicts": 2,
-  "l1d_load_misses": 4190081
+  "l1d_load_misses": 4190081,
+  "l1d_store_misses": 3,
+  "l1d_writebacks": 1175,
+  "l1i_demand_misses": 4,
+  "mem_order_violations": 0,
+  "cond_mispredicts": 2,
+  "indirect_mispredicts": 0,
+  "return_mispredicts": 0,
+  "indirect_call_mispredicts": 0,
+  "taken_branches": 2097157,
+  "data_table_walks": 1594572,
+  "int_loads": 4194313,
+  "int_stores": 3,
+  "simd_loads": 0,
+  "simd_stores": 0
  },
  "runs": {
   "cycles": [
-   809973136,
-   810039447,
-   809904098,
-   810021863,
-   810096542
+   809816898,
+   809942092,
+   810140311,
+   810000037,
+   810104979
   ],
   "instructions": [
    8388649,
@@ -48,18 +96,116 @@
    2097162
   ],
   "branch_mispredicts": [
-   6,
-   5,
+   2,
+   2,
    2,
    2,
    2
   ],
   "l1d_load_misses": [
-   4190082,
-   4190079,
    4190083,
    4190081,
-   4190080
+   4190077,
+   4190081,
+   4190081
+  ],
+  "l1d_store_misses": [
+   3,
+   3,
+   3,
+   3,
+   3
+  ],
+  "l1d_writebacks": [
+   1159,
+   1175,
+   1219,
+   1128,
+   1182
+  ],
+  "l1i_demand_misses": [
+   3,
+   4,
+   3,
+   4,
+   4
+  ],
+  "mem_order_violations": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "cond_mispredicts": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "indirect_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "return_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "indirect_call_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "taken_branches": [
+   2097157,
+   2097157,
+   2097157,
+   2097157,
+   2097157
+  ],
+  "data_table_walks": [
+   1594969,
+   1594572,
+   1594807,
+   1594537,
+   1594507
+  ],
+  "int_loads": [
+   4194313,
+   4194313,
+   4194313,
+   4194313,
+   4194313
+  ],
+  "int_stores": [
+   3,
+   3,
+   3,
+   3,
+   3
+  ],
+  "simd_loads": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "simd_stores": [
+   0,
+   0,
+   0,
+   0,
+   0
   ]
  }
 }
