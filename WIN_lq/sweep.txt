@@ -1,0 +1,38 @@
+# WIN_lq: cycles per iteration against N L1D-hit loads
+@groups 1 2
+@per ITERS
+@unit iteration
+@default ITERS=256
+@cols cycles instructions l1d_load_misses
+n8 cold MB_N=8
+n16 cold MB_N=16
+n24 cold MB_N=24
+n32 cold MB_N=32
+n40 cold MB_N=40
+n48 cold MB_N=48
+n56 cold MB_N=56
+n64 cold MB_N=64
+n72 cold MB_N=72
+n80 cold MB_N=80
+n88 cold MB_N=88
+n96 cold MB_N=96
+n104 cold MB_N=104
+n112 cold MB_N=112
+n120 cold MB_N=120
+n128 cold MB_N=128
+n136 cold MB_N=136
+n144 cold MB_N=144
+n152 cold MB_N=152
+n160 cold MB_N=160
+n168 cold MB_N=168
+n176 cold MB_N=176
+n184 cold MB_N=184
+n192 cold MB_N=192
+n200 cold MB_N=200
+n208 cold MB_N=208
+n216 cold MB_N=216
+n224 cold MB_N=224
+n232 cold MB_N=232
+n240 cold MB_N=240
+n248 cold MB_N=248
+n256 cold MB_N=256

@@ -1,6 +1,6 @@
 # microbench: simple microbenchmarks, ported to the Apple M1
 
-A suite of tiny C benchmarks, each built to stress one micro-architectural structure of an out-of-order core: branch prediction, the return stack, execution latency and throughput, the L1D, L2 and memory, the instruction cache, and store handling. The original suite (Tony Nowatzki, 2015; see `README`) was written for x86 and gem5. This branch (`arm64-port`) ports all 40 benchmarks to the Apple M1 (Firestorm cores, Asahi Linux) and measures each one with the hardware performance counters. Where a benchmark does not test its target on the M1, or only partly, it adds an M1 version `DIR_m1` that does (25 of them); the originals are kept unchanged. All 65 directories were measured cold and warm with the same method (see below).
+A suite of tiny C benchmarks, each built to stress one micro-architectural structure of an out-of-order core: branch prediction, the return stack, execution latency and throughput, the L1D, L2 and memory, the instruction cache, and store handling. The original suite (Tony Nowatzki, 2015; see `README`) was written for x86 and gem5. This branch (`arm64-port`) ports all 40 benchmarks to the Apple M1 (Firestorm cores, Asahi Linux) and measures each one with the hardware performance counters. Where a benchmark does not test its target on the M1, or only partly, it adds an M1 version `DIR_m1` that does (25 of them); the originals are kept unchanged. It also adds 16 new benchmarks (memory dependence prediction, store-to-load forwarding, the out-of-order window, memory-level parallelism, the TLBs and an instruction latency/throughput table; see [New benchmarks](#new-benchmarks)). All 81 directories were measured cold and warm with the same method (see below).
 
 Each directory has `bench.c`, a `Makefile` and a short `README.md`: what it tests, the original description, its result on the M1 and what we changed. The full analysis of each one is in `results/DIR.notes.md`.
 
@@ -31,6 +31,14 @@ From another machine with ssh access to the M1 (copies the repo to a temp folder
 
 Each run also writes `results/DIR.loop.s`, the disassembly of `loop()` and the order of the calls in `main()`, to check that the measured loop is what gcc really kept, inside the region.
 
+The new benchmarks take parameters as `MB_*` environment variables (recorded in the JSON as `params`) and are run as a sweep over the points listed in `DIR/sweep.txt`:
+
+```n./run_sweep_m1.sh MDP_capacity   # on the M1: every point in MDP_capacity/sweep.txt -> results/MDP_capacity.TAG.json, results/MDP_capacity.sweep.md
+M1_TAG=n64 MB_PAIRS=64 ./run_m1.sh MDP_capacity 5 1   # one point by hand -> results/MDP_capacity.n64.warm.json
+```
+
+`M1_GROUPS` measures only some counter groups (for example `M1_GROUPS="1 4"`), which sweeps use to save time. Their code is generated at run time (`jit_a64.h`), so `loop.s` also holds the disassembly of the generated code.
+
 ## What we changed from the original suite
 
 - **Build (`make.rules`, `common.h`, `m1_roi.h`):** ARM64 counters instead of the x86 magic markers; `-fno-ipa-pure-const` so gcc cannot move `loop()` out of the measured region; `m1_roi_end` kept out of line so gcc cannot delete the warm-up pass.
@@ -48,9 +56,9 @@ Each benchmark has a narrow, checkable **OK criterion** ("OK means" below, and i
 - **OK WITH NOTES**: every condition passes, but a named caveat changes how the numbers can be used (stated in its README).
 - **PROBLEM**: at least one condition fails. Every PROBLEM verdict also has an "interpretation check" in its notes (could the authors have meant something under which it passes?), and every PROBLEM directory has an `_m1` version that passes the same criterion.
 
-Totals: 32 OK, 16 OK WITH NOTES, 17 PROBLEM (all 17 fixed by an `_m1` version). Numbers are medians of 5 runs on the M1 with all nine counter groups, the scrub and the priming run (`results/DIR.json` is the reference; 48 directories' notes quote the previous sweep, which agrees with it within the tolerances in REPEATABILITY.md); "iter" is one iteration of the measured loop as defined in each README. One effect applies to the whole suite and is not repeated per benchmark: data written just before `ROI_BEGIN()` can still miss in the L1D in cold runs only (cause not determined; see [results/REPEATABILITY.md](results/REPEATABILITY.md)), so L1D-resident rates are read from warm runs.
+Totals for the ported suite: 32 OK, 16 OK WITH NOTES, 17 PROBLEM (all 17 fixed by an `_m1` version). The 16 new benchmarks: 14 OK, 2 OK WITH NOTES (table at the end). Numbers are medians of 5 runs on the M1 with all nine counter groups, the scrub and the priming run (`results/DIR.json` is the reference; 48 directories' notes quote the previous sweep, which agrees with it within the tolerances in REPEATABILITY.md); "iter" is one iteration of the measured loop as defined in each README. One effect applies to the whole suite and is not repeated per benchmark: data written just before `ROI_BEGIN()` can still miss in the L1D in cold runs only (cause not determined; see [results/REPEATABILITY.md](results/REPEATABILITY.md)), so L1D-resident rates are read from warm runs.
 
-Other documents: [results/COUNTERS.md](results/COUNTERS.md) (what each counter counts and how it was validated), [results/REPEATABILITY.md](results/REPEATABILITY.md) (what cold and warm mean, the repeatability tests and results), [results/NEW_BENCHMARK_IDEAS.md](results/NEW_BENCHMARK_IDEAS.md) (microbenchmarks the suite is still missing, memory dependence prediction first).
+Other documents: [results/COUNTERS.md](results/COUNTERS.md) (what each counter counts and how it was validated), [results/REPEATABILITY.md](results/REPEATABILITY.md) (what cold and warm mean, the repeatability tests and results), [results/NEW_BENCHMARK_IDEAS.md](results/NEW_BENCHMARK_IDEAS.md) (microbenchmark ideas; 16 of them are now built).
 
 | Benchmark | What it tests | Verdict | Key M1 result | OK means |
 |---|---|---|---|---|
@@ -119,3 +127,26 @@ Other documents: [results/COUNTERS.md](results/COUNTERS.md) (what each counter c
 | [STL2](STL2/) | Random stores over an L2-resident array | OK WITH NOTES | 4.17 cyc/store; 0.90 store misses/store | >= 0.8 store misses/store; > 10% slower than L1D control |
 | [STL2_m1](STL2_m1/) | 8 parallel LFSRs storing over 1 MB | OK | 1.92 vs 1.11 cyc/store in the L1D control | >= 0.8 store misses/store; > 10% slower than L1D control |
 | [STL2b](STL2b/) | Strided stores conflicting in a few L1D sets | OK WITH NOTES | 7.02 cyc/store warm (+-7% spread); 65,537 store misses | >= 0.8 store misses/store; > 10% slower than spread variant |
+
+## New benchmarks
+
+Added in December 2026 (Karu's and Isaac's requests: isolate memory dependence prediction and fill the gaps a simulator needs). They live in new directories and change nothing in the ported suite. Unlike the originals they generate their loop at run time (`jit_a64.h`; shared kernels in `mdp_kernel.h`, `win_kernel.h`, `ex_kernel.h`): the memory dependence tests need code at a fresh random address in every process, so the predictor starts untrained, and the sweeps need loop bodies whose size and instructions are parameters. Each has a `sweep.txt`, and `results/DIR.sweep.md` has the full sweep table. OK criteria were written before the formal sweep, as for the other benchmarks.
+
+| Benchmark | What it tests | Verdict | Key M1 result | OK means |
+|---|---|---|---|---|
+| [MDP_train](MDP_train/) | How many violations the memory dependence predictor needs to learn a store-load pair | OK | **1 violation**, then 0; a held-back load on the critical path costs 9.3 cyc | 1 store + 1 load/iter; 0 violations without aliasing; >= 1 cold with aliasing |
+| [MDP_rate](MDP_rate/) | Does a learned dependence survive executions where the pair does not alias? | OK | Forgotten almost at once: aliasing every 2nd: 0 violations; every 3rd: 50%; every 4th+: 100%; ~27 cyc per isolated violation | violations <= aliasing iterations; every-iteration warm <= 1 |
+| [MDP_false](MDP_false/) | Is a never-aliasing load held back behind a store with an unknown address? | OK | No (+0.3 cyc/iter vs 9.6 for a real wait); ~100 cyc lost right after training, then none | load on the critical path (alias +>= 2 cyc); 0 violations |
+| [MDP_capacity](MDP_capacity/) | How many store-load pairs the predictor holds | OK | **48-52 pairs**; ~31 cyc per violation | 5 instr/pair; L1D misses <= 1%; N <= 16 warm <= 0.01 viol/pair |
+| [MDP_distance](MDP_distance/) | Does it track the store instruction or the distance to it? | OK | The store: 1 violation at any distance 1-64, also when the distance alternates | K stores/iter; >= 1 cold violation; >= 96 cyc/iter |
+| [MDP_persist](MDP_persist/) | What erases trained state (process switch, syscalls, sleep, other code)? | OK | Nothing carries to the next process; a 1 ms sleep erases all; syscalls do not | untrained median >= 12; training lowers it; 9 runs |
+| [STLF_lat](STLF_lat/) | Store-to-load forwarding latency per width and register file | OK | Integer 4.4-5 cyc (L1D hit 3), FP/SIMD 5, GPR<->FP move 5 each way | add 1.00, chase 3.0; 0 L1D misses warm |
+| [STLF_shape](STLF_shape/) | Forwarding for narrower, wider, offset, misaligned and split cases | OK | All forward at ~4.5-5 cyc except a **page crossing: 67 cyc** | 8B/8B matches STLF_lat; 0 L1D misses warm |
+| [MLP_chains](MLP_chains/) | Memory-level parallelism: K independent DRAM pointer chases | OK | DRAM 320 cyc, L2 18.4; **>= 16 misses in flight** at 28 chains (limit not reached) | >= 0.95 misses/load; walks <= 1%; K=2 faster than K=1 |
+| [WIN_rob](WIN_rob/) | Reorder buffer (two DRAM misses separated by N fillers) | OK WITH NOTES | Nops never fill it (front-end bound); ROB from moves: **~600-640** | ~1 memory latency at small N; 2N+4 instr; 2 misses/iter |
+| [WIN_prf](WIN_prf/) | Integer and FP physical registers; move elimination | OK | **Int ~350-380, FP ~400-420** renaming registers; moves eliminated (knee 576-640 = ROB) | same as WIN_rob |
+| [WIN_lq](WIN_lq/) | Load queue | OK | **~130** loads | same as WIN_rob |
+| [WIN_sq](WIN_sq/) | Store queue | OK | **~105-110** stores | same as WIN_rob |
+| [EX_lat](EX_lat/) | Latency of 21 single instructions | OK | add 1, mul 3, sdiv 7, fadd 3, fmul/fma 4, fdiv 10, fsqrt 13, vadd 2 | add 1.00, ldr 3.0 |
+| [EX_tput](EX_tput/) | Throughput of the same instructions | OK WITH NOTES | add 5.65/cyc, mul 2, madd 1, div 0.5, FP 3.85, fdiv 1 | <= latency; < 1 cyc for pipelined ops (fails for madd: one unit) |
+| [TLB_sweep](TLB_sweep/) | L1 and L2 data TLB sizes and walk cost (16 KB pages) | OK | **L1 dTLB 160-192**, L2 hit +6 cyc; **L2 TLB ~3,072**; walk ~30 cyc | 16 pages at 3.0 cyc, 0 walks; 0 walks up to 256 pages |

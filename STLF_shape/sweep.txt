@@ -1,0 +1,18 @@
+# STLF_shape: cycles per step for each store/load shape
+@groups 1 2
+@per ITERS*16
+@unit step
+@default ITERS=1024
+@cols cycles instructions
+s8l8 both MB_MODE=s8l8
+s8l4_0 both MB_MODE=s8l4_0
+s8l4_4 both MB_MODE=s8l4_4
+s8l1_7 both MB_MODE=s8l1_7
+s4l8 both MB_MODE=s4l8
+s44l8 both MB_MODE=s44l8
+s8l8_o4 both MB_MODE=s8l8_o4
+u4 both MB_MODE=u4
+u60 both MB_MODE=u60
+pg both MB_MODE=pg
+s16l8 both MB_MODE=s16l8
+s8l16 both MB_MODE=s8l16

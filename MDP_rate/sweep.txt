@@ -1,0 +1,28 @@
+# MDP_rate: violations when the pair aliases only every k-th iteration, or with probability p
+@groups 1 2 4
+@per ITERS
+@unit iteration
+@default ITERS=16384
+@cols cycles mem_order_violations
+every1 both MB_EVERY=1
+every2 both MB_EVERY=2
+every3 both MB_EVERY=3
+every4 both MB_EVERY=4
+every5 both MB_EVERY=5
+every6 both MB_EVERY=6
+every8 both MB_EVERY=8
+every16 both MB_EVERY=16
+every64 both MB_EVERY=64
+every256 both MB_EVERY=256
+every1024 both MB_EVERY=1024
+p0 both MB_RATE=0
+p0.001 both MB_RATE=0.001
+p0.01 both MB_RATE=0.01
+p0.1 both MB_RATE=0.1
+p0.5 both MB_RATE=0.5
+p0.9 both MB_RATE=0.9
+p1 both MB_RATE=1
+every3_chain2 both MB_EVERY=3 MB_CHAIN=2
+every3_chain4 both MB_EVERY=3 MB_CHAIN=4
+every3_chain16 both MB_EVERY=3 MB_CHAIN=16
+every3_chain32 both MB_EVERY=3 MB_CHAIN=32

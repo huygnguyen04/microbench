@@ -1,0 +1,26 @@
+# EX_lat: cycles per instance (fmovrt, cvtrt: per pair of instructions)
+@groups 1
+@per ITERS*48
+@unit instance
+@default ITERS=512
+@cols cycles instructions
+add warm MB_OP=add
+eor warm MB_OP=eor
+mul warm MB_OP=mul
+madd warm MB_OP=madd
+sdiv warm MB_OP=sdiv
+udiv warm MB_OP=udiv
+sdivw warm MB_OP=sdivw
+csel warm MB_OP=csel
+ldr warm MB_OP=ldr
+fadd warm MB_OP=fadd
+fmul warm MB_OP=fmul
+fmadd warm MB_OP=fmadd
+fdiv warm MB_OP=fdiv
+fsqrt warm MB_OP=fsqrt
+fmovrt warm MB_OP=fmovrt
+cvtrt warm MB_OP=cvtrt
+vadd warm MB_OP=vadd
+vmul warm MB_OP=vmul
+vfadd warm MB_OP=vfadd
+vfmla warm MB_OP=vfmla

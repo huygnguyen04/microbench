@@ -1,0 +1,213 @@
+{
+ "dir": "MLP_chains",
+ "desc": "New benchmark (2026-12-09), not in the original suite. Memory-level parallelism: outstanding misses.",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 0,
+ "tag": "",
+ "params": {},
+ "scrub": true,
+ "priming_run": true,
+ "scrub_params": {
+  "cmd": "taskset -c 7 bp_scrub/bp_scrub",
+  "report": "bp_scrub: 4 cycles x (32 random passes x 128 chunks + 8 training passes x 16 chunks) + 0 biased passes = 17301504 conditional branches in 41.28 ms"
+ },
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf",
+  "0x02,0x8c,0xc0,0xa8",
+  "0x02,0x8c,0xdb,0xc4",
+  "0x02,0x8c,0xc5,0xc6",
+  "0x02,0x8c,0xc8,0xca",
+  "0x02,0x8c,0x90,0x08",
+  "0x02,0x8c,0x95,0x96",
+  "0x02,0x8c,0x98,0x99"
+ ],
+ "event_names": {
+  "0x02": "cycles",
+  "0x8c": "instructions",
+  "0x8d": "branches",
+  "0xcb": "branch_mispredicts",
+  "0xbf": "l1d_load_misses",
+  "0xc0": "l1d_store_misses",
+  "0xa8": "l1d_writebacks",
+  "0xdb": "l1i_demand_misses",
+  "0xc4": "mem_order_violations",
+  "0xc5": "cond_mispredicts",
+  "0xc6": "indirect_mispredicts",
+  "0xc8": "return_mispredicts",
+  "0xca": "indirect_call_mispredicts",
+  "0x90": "taken_branches",
+  "0x08": "data_table_walks",
+  "0x95": "int_loads",
+  "0x96": "int_stores",
+  "0x98": "simd_loads",
+  "0x99": "simd_stores"
+ },
+ "multiplexed": false,
+ "median": {
+  "cycles": 435618,
+  "instructions": 10294,
+  "branches": 1032,
+  "branch_mispredicts": 5,
+  "l1d_load_misses": 8203,
+  "l1d_store_misses": 2,
+  "l1d_writebacks": 1082,
+  "l1i_demand_misses": 4,
+  "mem_order_violations": 0,
+  "cond_mispredicts": 4,
+  "indirect_mispredicts": 1,
+  "return_mispredicts": 0,
+  "indirect_call_mispredicts": 0,
+  "taken_branches": 1029,
+  "data_table_walks": 2,
+  "int_loads": 8211,
+  "int_stores": 9,
+  "simd_loads": 0,
+  "simd_stores": 0
+ },
+ "runs": {
+  "cycles": [
+   435618,
+   437642,
+   427149,
+   438894,
+   430097
+  ],
+  "instructions": [
+   10294,
+   10294,
+   10294,
+   10294,
+   10294
+  ],
+  "branches": [
+   1032,
+   1032,
+   1032,
+   1032,
+   1032
+  ],
+  "branch_mispredicts": [
+   5,
+   5,
+   5,
+   5,
+   2
+  ],
+  "l1d_load_misses": [
+   8203,
+   8203,
+   8204,
+   8203,
+   8203
+  ],
+  "l1d_store_misses": [
+   2,
+   2,
+   1,
+   1,
+   2
+  ],
+  "l1d_writebacks": [
+   1112,
+   1025,
+   1115,
+   1032,
+   1082
+  ],
+  "l1i_demand_misses": [
+   3,
+   4,
+   2,
+   4,
+   4
+  ],
+  "mem_order_violations": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "cond_mispredicts": [
+   4,
+   4,
+   4,
+   4,
+   4
+  ],
+  "indirect_mispredicts": [
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "return_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "indirect_call_mispredicts": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "taken_branches": [
+   1029,
+   1029,
+   1029,
+   1029,
+   1029
+  ],
+  "data_table_walks": [
+   2,
+   2,
+   2,
+   8,
+   2
+  ],
+  "int_loads": [
+   8211,
+   8211,
+   8211,
+   8211,
+   8211
+  ],
+  "int_stores": [
+   9,
+   9,
+   9,
+   9,
+   9
+  ],
+  "simd_loads": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "simd_stores": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ }
+}

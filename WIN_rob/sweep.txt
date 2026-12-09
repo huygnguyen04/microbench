@@ -1,0 +1,47 @@
+# WIN_rob: cycles per iteration (2 DRAM misses + 2N fillers) against N
+@groups 1 2
+@per ITERS
+@unit iteration
+@default ITERS=256
+@cols cycles instructions
+nop0 cold MB_N=0
+nop128 cold MB_N=128
+nop256 cold MB_N=256
+nop384 cold MB_N=384
+nop512 cold MB_N=512
+nop640 cold MB_N=640
+nop768 cold MB_N=768
+nop896 cold MB_N=896
+nop1024 cold MB_N=1024
+nop1152 cold MB_N=1152
+nop1280 cold MB_N=1280
+nop1408 cold MB_N=1408
+nop1536 cold MB_N=1536
+nop1664 cold MB_N=1664
+nop1792 cold MB_N=1792
+nop1920 cold MB_N=1920
+nop2048 cold MB_N=2048
+nop2176 cold MB_N=2176
+nop2304 cold MB_N=2304
+nop2432 cold MB_N=2432
+nop2560 cold MB_N=2560
+nop2688 cold MB_N=2688
+nop2816 cold MB_N=2816
+nop2944 cold MB_N=2944
+nop3072 cold MB_N=3072
+nop3200 cold MB_N=3200
+nop3328 cold MB_N=3328
+nop3456 cold MB_N=3456
+nop3584 cold MB_N=3584
+nop3712 cold MB_N=3712
+nop3840 cold MB_N=3840
+nop3968 cold MB_N=3968
+add256 cold MB_FILL=add MB_N=256
+add320 cold MB_FILL=add MB_N=320
+add384 cold MB_FILL=add MB_N=384
+add448 cold MB_FILL=add MB_N=448
+add512 cold MB_FILL=add MB_N=512
+add576 cold MB_FILL=add MB_N=576
+add640 cold MB_FILL=add MB_N=640
+add704 cold MB_FILL=add MB_N=704
+add768 cold MB_FILL=add MB_N=768

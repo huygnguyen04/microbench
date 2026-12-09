@@ -1,0 +1,29 @@
+# TLB_sweep: cycles and page walks per load against the number of 16 KB pages touched
+@groups 1 2 7
+@per STEPS
+@unit load
+@default STEPS=16384
+@cols cycles l1d_load_misses data_table_walks
+p16 warm MB_PAGES=16
+p32 warm MB_PAGES=32
+p64 warm MB_PAGES=64
+p96 warm MB_PAGES=96
+p128 warm MB_PAGES=128
+p160 warm MB_PAGES=160
+p192 warm MB_PAGES=192
+p224 warm MB_PAGES=224
+p256 warm MB_PAGES=256
+p384 warm MB_PAGES=384
+p512 warm MB_PAGES=512
+p768 warm MB_PAGES=768
+p1024 warm MB_PAGES=1024
+p1536 warm MB_PAGES=1536
+p2048 warm MB_PAGES=2048
+p2560 warm MB_PAGES=2560
+p3072 warm MB_PAGES=3072
+p3584 warm MB_PAGES=3584
+p4096 warm MB_PAGES=4096
+p6144 warm MB_PAGES=6144
+p8192 warm MB_PAGES=8192
+p12288 warm MB_PAGES=12288
+p16384 warm MB_PAGES=16384

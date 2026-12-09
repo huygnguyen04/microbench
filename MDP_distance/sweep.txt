@@ -1,0 +1,26 @@
+# MDP_distance: the load aliases the store K stores back; jitter alternates K and K+1
+@groups 1 2 4
+@per ITERS
+@unit iteration
+@default ITERS=2048
+@cols cycles mem_order_violations
+k1 both MB_K=1
+k2 both MB_K=2
+k4 both MB_K=4
+k8 both MB_K=8
+k12 both MB_K=12
+k16 both MB_K=16
+k24 both MB_K=24
+k32 both MB_K=32
+k48 both MB_K=48
+k64 both MB_K=64
+k1_jit both MB_K=1 MB_JITTER=1
+k2_jit both MB_K=2 MB_JITTER=1
+k4_jit both MB_K=4 MB_JITTER=1
+k8_jit both MB_K=8 MB_JITTER=1
+k12_jit both MB_K=12 MB_JITTER=1
+k16_jit both MB_K=16 MB_JITTER=1
+k24_jit both MB_K=24 MB_JITTER=1
+k32_jit both MB_K=32 MB_JITTER=1
+k48_jit both MB_K=48 MB_JITTER=1
+k64_jit both MB_K=64 MB_JITTER=1

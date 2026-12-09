@@ -1,0 +1,24 @@
+# MDP_persist: does trained state survive? violations per ROI (16 pairs, 256 iterations: ~16 = untrained, ~0 = trained)
+@reps 9
+@groups 1 4
+@per 1
+@unit ROI (16 pairs x 256 iterations)
+@cols cycles mem_order_violations
+fresh_untrained cold MB_CODE=fresh MB_PRETRAIN=0
+fixed_untrained cold MB_PRETRAIN=0
+fixed_untrained_noscrub cold MB_PRETRAIN=0 M1_SCRUB=0
+pretrain cold MB_PRETRAIN=1
+pretrain4096 cold MB_PRETRAIN=1 MB_ITERS=4096
+gap_sys1 cold MB_GAP_SYSCALLS=1
+gap_sys10 cold MB_GAP_SYSCALLS=10
+gap_sys100 cold MB_GAP_SYSCALLS=100
+gap_sys1000 cold MB_GAP_SYSCALLS=1000
+gap_file1 cold MB_GAP_FILE=1
+gap_file10 cold MB_GAP_FILE=10
+sleep1 cold MB_SLEEP_MS=1
+sleep10 cold MB_SLEEP_MS=10
+sleep100 cold MB_SLEEP_MS=100
+flush32 cold MB_FLUSH=32
+flush64 cold MB_FLUSH=64
+flush128 cold MB_FLUSH=128
+flush1024 cold MB_FLUSH=1024

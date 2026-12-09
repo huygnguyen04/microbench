@@ -1,0 +1,28 @@
+# MLP_chains: cycles per load (all chains) against the number of chains; DRAM (128 MB) and L2 (4 MB)
+@groups 1 2 7
+@per ITERS*K
+@unit load
+@default ITERS=1024
+@cols cycles l1d_load_misses data_table_walks
+k1 cold MB_K=1
+k2 cold MB_K=2
+k3 cold MB_K=3
+k4 cold MB_K=4
+k6 cold MB_K=6
+k8 cold MB_K=8
+k10 cold MB_K=10
+k12 cold MB_K=12
+k14 cold MB_K=14
+k16 cold MB_K=16
+k18 cold MB_K=18
+k20 cold MB_K=20
+k22 cold MB_K=22
+k24 cold MB_K=24
+k26 cold MB_K=26
+k28 cold MB_K=28
+l2_k1 cold MB_K=1 MB_SIZE_MB=4
+l2_k2 cold MB_K=2 MB_SIZE_MB=4
+l2_k4 cold MB_K=4 MB_SIZE_MB=4
+l2_k8 cold MB_K=8 MB_SIZE_MB=4
+l2_k16 cold MB_K=16 MB_SIZE_MB=4
+l2_k28 cold MB_K=28 MB_SIZE_MB=4

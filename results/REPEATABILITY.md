@@ -12,7 +12,7 @@ The results in this branch are meant to build and validate a simulator of the M1
 | L1I, L1 dTLB | Mostly: the scrub's 17 M branches over ~1 MB of code evict them |
 | L1D | Partly: the scrub evicts some lines; the benchmark's own setup (array fills in `main()`) then runs before the ROI |
 | L2 (12 MB), SLC (8 MB) | No: data from the build, earlier runs and the setup may still be there |
-| Memory-dependence predictor | No: it keeps state across processes and the scrub does not reset it (results/COUNTERS.md, M_Dyn_m1 notes) |
+| Memory-dependence predictor | Not reset by the scrub. MDP_persist (2026-12-09): trained pairs did not carry over into the next process and a 1 ms sleep erased them, so cold runs start untrained; an earlier observation (results/COUNTERS.md) disagrees and is not explained |
 | Page tables / first touch | Per process: pages first touched inside the ROI fault inside it (several notes) |
 | First run of a fresh build | Excluded: since 2026-12-09 run_m1.sh runs the binary once uncounted (priming run) before the counted runs |
 

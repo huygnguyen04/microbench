@@ -1,0 +1,15 @@
+# MDP_false: is a non-aliasing load ever held back? (MB_CP=1: the load is on the critical path)
+@groups 1 2 4
+@per ITERS
+@unit iteration
+@default ITERS=4096
+@cols cycles mem_order_violations
+late1 both MB_LATE=1
+late0 both MB_LATE=0
+train both MB_TRAIN=4096
+train_it16 cold MB_TRAIN=4096 MB_ITERS=16
+untrained_it16 cold MB_ITERS=16
+train_it64 cold MB_TRAIN=4096 MB_ITERS=64
+untrained_it64 cold MB_ITERS=64
+alias1 both MB_ALIAS=1
+alias1_late0 both MB_ALIAS=1 MB_LATE=0

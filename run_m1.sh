@@ -27,6 +27,13 @@
 # Every counted cold run is then "a fresh process, after the scrub, of a binary that has run
 # before". Recorded in the JSON as "priming_run".
 #   M1_PRIME=0 ./run_m1.sh ED1        # no priming run (the JSON says "priming_run": false)
+#
+# Parameterized benchmarks (those that include jit_a64.h, e.g. MDP_*, WIN_*): MB_* environment
+# variables set the parameters and are recorded in the JSON as "params". run_sweep_m1.sh runs a
+# whole sweep (DIR/sweep.txt) through this script.
+#   M1_TAG=n64 MB_PAIRS=64 ./run_m1.sh MDP_capacity   # -> results/MDP_capacity.n64.json
+#   M1_GROUPS="1 4" ./run_m1.sh ED1                   # only counter groups 1 and 4 (see EVGROUPS)
+# Their loop.s also holds the disassembly of the code generated at run time (MB_DUMP).
 set -euo pipefail
 
 DIR=${1:?usage: ./run_m1.sh DIR [REPS] [WARMUP]}
@@ -34,7 +41,12 @@ DIR=${DIR%/}
 REPS=${2:-5}
 WARMUP=${3:-0}
 [[ "$WARMUP" =~ ^[0-9]+$ ]] || { echo "WARMUP must be a number of passes, got $WARMUP" >&2; exit 2; }
-OUT=$DIR; [ "$WARMUP" -gt 0 ] && OUT=$DIR.warm
+# Sweep points (benchmarks that read MB_* parameters, see jit_a64.h): M1_TAG=name writes
+# results/<DIR>.<name>.json (.warm.json, .loop.s) instead, so points do not overwrite each other.
+TAG=${M1_TAG:-}
+[[ -z "$TAG" || "$TAG" =~ ^[A-Za-z0-9_.+=-]+$ ]] || { echo "M1_TAG may only contain letters, digits and _.+=-" >&2; exit 2; }
+BASE=$DIR${TAG:+.$TAG}
+OUT=$BASE; [ "$WARMUP" -gt 0 ] && OUT=$BASE.warm
 CPU=${M1_CPU:-7}
 LOCK=/var/lib/m1lab/runner.lock
 SCRUB=${M1_SCRUB:-1}
@@ -64,9 +76,17 @@ fi
 # Each event was validated against a known count: see results/COUNTERS.md, which also lists
 # which events can share a group (e.g. at most 3 of the branch/miss/load-store-type events,
 # which all need counters 5-7; only one of 0x96, 0x97, 0x9a, 0x9b, 0x01, which need counter 7).
+
 EVGROUPS=("0x02,0x8c,0x8d,0xcb" "0x02,0x8c,0xbf"
           "0x02,0x8c,0xc0,0xa8" "0x02,0x8c,0xdb,0xc4" "0x02,0x8c,0xc5,0xc6" "0x02,0x8c,0xc8,0xca"
           "0x02,0x8c,0x90,0x08" "0x02,0x8c,0x95,0x96" "0x02,0x8c,0x98,0x99")
+# M1_GROUPS="1 2 4": measure only these groups (numbered as above), e.g. for long sweeps.
+if [ -n "${M1_GROUPS:-}" ]; then
+  SEL=(); for i in $M1_GROUPS; do
+    [[ "$i" =~ ^[1-9]$ ]] && [ "$i" -le "${#EVGROUPS[@]}" ] || { echo "M1_GROUPS: no group $i" >&2; exit 2; }
+    SEL+=("${EVGROUPS[$((i - 1))]}"); done
+  EVGROUPS=("${SEL[@]}")
+fi
 export M1_EVGROUPS="${EVGROUPS[*]}"   # for the checks below: every event of every group
 
 mkdir -p results
@@ -78,7 +98,23 @@ export M1_BUILD_CMD=$(cd "$DIR" && make -n -B bench | grep -- '-o bench' | tail 
   echo
   echo "== calls in main(), in order: the counted loop comes right after two __ioctl (reset, start) and right before m1_roi_end (stop) =="
   objdump -d --no-show-raw-insn --disassemble=main "$DIR/bench" | grep -E '\sbl\s' | sed 's/^ *[0-9a-f]*:\s*//'
-} > "results/$DIR.loop.s"
+} > "results/$BASE.loop.s"
+# Benchmarks that generate their code at run time (jit_a64.h): one extra uncounted run with
+# MB_DUMP writes that code, disassembled here (long code: the first 1,500 and last 300 lines).
+if grep -q 'jit_a64.h' "$DIR/bench.c"; then
+  DUMP=$(mktemp); rm -f "$DUMP"
+  (cd "$DIR" && MB_DUMP="$DUMP" M1ROI_EVENTS="${EVGROUPS[0]}" taskset -c "$CPU" ./bench > /dev/null 2>&1) \
+    || { echo "$DIR: the code-dump run failed" >&2; exit 3; }
+  {
+    echo
+    echo "== generated code, as it runs (offsets from the start of each generated region; parameters: $(env | grep '^MB_' | sort | tr '\n' ' ')) =="
+    objdump -D -b binary -maarch64 "$DUMP" | sed -n '/<.data>:/,$p' > "$DUMP.s"
+    if [ "$(wc -l < "$DUMP.s")" -gt 1800 ]; then
+      head -1500 "$DUMP.s"; echo "... ($(wc -l < "$DUMP.s") lines; middle omitted) ..."; tail -300 "$DUMP.s"
+    else cat "$DUMP.s"; fi
+  } >> "results/$BASE.loop.s"
+  rm -f "$DUMP" "$DUMP.s"
+fi
 
 # Build the scrub once (static, non-PIE, so its code region covers the benchmarks' addresses).
 export M1_SCRUB_DESC=""
@@ -189,6 +225,9 @@ out = {
     'build': os.environ.get('M1_BUILD_CMD') or 'make (see make.rules)',
     'reps': reps,
     'warmup': warmup,
+    # sweep point name (M1_TAG) and the benchmark's MB_* parameters (jit_a64.h); empty if none
+    'tag': os.environ.get('M1_TAG', ''),
+    'params': {k: v for k, v in sorted(os.environ.items()) if k.startswith('MB_')},
     # Branch predictor scrub before every counted run (M1_SCRUB, default 1): bp_scrub's
     # arguments ("" = its validated defaults) and its own report of what it ran and how long.
     'scrub': os.environ.get('M1_SCRUB', '1') == '1',

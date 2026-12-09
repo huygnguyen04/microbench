@@ -1,0 +1,17 @@
+# STLF_lat: cycles per step (store then dependent load, or a control)
+@groups 1 2
+@per ITERS*16
+@unit step
+@default ITERS=1024
+@cols cycles instructions
+add both MB_MODE=add
+chase both MB_MODE=chase
+x both MB_MODE=x
+w both MB_MODE=w
+h both MB_MODE=h
+b both MB_MODE=b
+d both MB_MODE=d
+q both MB_MODE=q
+sp both MB_MODE=sp
+xd both MB_MODE=xd
+fmovrt both MB_MODE=fmovrt

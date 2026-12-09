@@ -1,0 +1,219 @@
+0000000000401280 <loop>:
+  401280:	adrp	x3, 4b1000 <_dl_main_map+0x90>
+  401284:	add	x3, x3, #0x900
+  401288:	ldp	x2, x1, [x3, #464]
+  40128c:	ldr	x16, [x3, #480]
+  401290:	br	x16
+
+Disassembly of section .fini:
+
+== calls in main(), in order: the counted loop comes right after two __ioctl (reset, start) and right before m1_roi_end (stop) ==
+bl	400e30 <mb_int>
+bl	400e30 <mb_int>
+bl	400de0 <mb_die>
+bl	427b60 <__mmap>
+bl	4002c0 <.plt+0x30>
+bl	4025e0 <getenv>
+bl	422e00 <strcmp>
+bl	400e30 <mb_int>
+bl	426460 <__sysconf>
+bl	400e30 <mb_int>
+bl	402e80 <__getrandom>
+bl	400de0 <mb_die>
+bl	427b60 <__mmap>
+bl	400e30 <mb_int>
+bl	400d20 <e_mov64>
+bl	400d20 <e_mov64>
+bl	4025e0 <getenv>
+bl	426460 <__sysconf>
+bl	427c00 <__mprotect>
+bl	4012a0 <__clear_cache>
+bl	401d0c <_setjmp>
+bl	427b00 <__ioctl>
+bl	427b00 <__ioctl>
+bl	401280 <loop>
+bl	40110c <m1_roi_end>
+bl	400de0 <mb_die>
+bl	400de0 <mb_die>
+bl	400de0 <mb_die>
+bl	400e80 <m1roi_open>
+bl	413ac0 <_IO_new_fopen>
+bl	413ae0 <_IO_fwrite>
+bl	413440 <_IO_new_fclose>
+bl	403de0 <__fprintf>
+bl	400de0 <mb_die>
+bl	400de0 <mb_die>
+
+== generated code, as it runs (offsets from the start of each generated region; parameters: MB_ITERS=2048 MB_PAIRS=32 ) ==
+0000000000000000 <.data>:
+   0:	d287ffea 	mov	x10, #0x3fff                	// #16383
+   4:	d2800009 	mov	x9, #0x0                   	// #0
+   8:	aa0103eb 	mov	x11, x1
+   c:	f9400047 	ldr	x7, [x2]
+  10:	f94000e7 	ldr	x7, [x7]
+  14:	8b0900e7 	add	x7, x7, x9
+  18:	f90000e0 	str	x0, [x7]
+  1c:	f9400168 	ldr	x8, [x11]
+  20:	f9400447 	ldr	x7, [x2, #8]
+  24:	f94000e7 	ldr	x7, [x7]
+  28:	8b0900e7 	add	x7, x7, x9
+  2c:	f90000e0 	str	x0, [x7]
+  30:	f9400568 	ldr	x8, [x11, #8]
+  34:	f9400847 	ldr	x7, [x2, #16]
+  38:	f94000e7 	ldr	x7, [x7]
+  3c:	8b0900e7 	add	x7, x7, x9
+  40:	f90000e0 	str	x0, [x7]
+  44:	f9400968 	ldr	x8, [x11, #16]
+  48:	f9400c47 	ldr	x7, [x2, #24]
+  4c:	f94000e7 	ldr	x7, [x7]
+  50:	8b0900e7 	add	x7, x7, x9
+  54:	f90000e0 	str	x0, [x7]
+  58:	f9400d68 	ldr	x8, [x11, #24]
+  5c:	f9401047 	ldr	x7, [x2, #32]
+  60:	f94000e7 	ldr	x7, [x7]
+  64:	8b0900e7 	add	x7, x7, x9
+  68:	f90000e0 	str	x0, [x7]
+  6c:	f9401168 	ldr	x8, [x11, #32]
+  70:	f9401447 	ldr	x7, [x2, #40]
+  74:	f94000e7 	ldr	x7, [x7]
+  78:	8b0900e7 	add	x7, x7, x9
+  7c:	f90000e0 	str	x0, [x7]
+  80:	f9401568 	ldr	x8, [x11, #40]
+  84:	f9401847 	ldr	x7, [x2, #48]
+  88:	f94000e7 	ldr	x7, [x7]
+  8c:	8b0900e7 	add	x7, x7, x9
+  90:	f90000e0 	str	x0, [x7]
+  94:	f9401968 	ldr	x8, [x11, #48]
+  98:	f9401c47 	ldr	x7, [x2, #56]
+  9c:	f94000e7 	ldr	x7, [x7]
+  a0:	8b0900e7 	add	x7, x7, x9
+  a4:	f90000e0 	str	x0, [x7]
+  a8:	f9401d68 	ldr	x8, [x11, #56]
+  ac:	f9402047 	ldr	x7, [x2, #64]
+  b0:	f94000e7 	ldr	x7, [x7]
+  b4:	8b0900e7 	add	x7, x7, x9
+  b8:	f90000e0 	str	x0, [x7]
+  bc:	f9402168 	ldr	x8, [x11, #64]
+  c0:	f9402447 	ldr	x7, [x2, #72]
+  c4:	f94000e7 	ldr	x7, [x7]
+  c8:	8b0900e7 	add	x7, x7, x9
+  cc:	f90000e0 	str	x0, [x7]
+  d0:	f9402568 	ldr	x8, [x11, #72]
+  d4:	f9402847 	ldr	x7, [x2, #80]
+  d8:	f94000e7 	ldr	x7, [x7]
+  dc:	8b0900e7 	add	x7, x7, x9
+  e0:	f90000e0 	str	x0, [x7]
+  e4:	f9402968 	ldr	x8, [x11, #80]
+  e8:	f9402c47 	ldr	x7, [x2, #88]
+  ec:	f94000e7 	ldr	x7, [x7]
+  f0:	8b0900e7 	add	x7, x7, x9
+  f4:	f90000e0 	str	x0, [x7]
+  f8:	f9402d68 	ldr	x8, [x11, #88]
+  fc:	f9403047 	ldr	x7, [x2, #96]
+ 100:	f94000e7 	ldr	x7, [x7]
+ 104:	8b0900e7 	add	x7, x7, x9
+ 108:	f90000e0 	str	x0, [x7]
+ 10c:	f9403168 	ldr	x8, [x11, #96]
+ 110:	f9403447 	ldr	x7, [x2, #104]
+ 114:	f94000e7 	ldr	x7, [x7]
+ 118:	8b0900e7 	add	x7, x7, x9
+ 11c:	f90000e0 	str	x0, [x7]
+ 120:	f9403568 	ldr	x8, [x11, #104]
+ 124:	f9403847 	ldr	x7, [x2, #112]
+ 128:	f94000e7 	ldr	x7, [x7]
+ 12c:	8b0900e7 	add	x7, x7, x9
+ 130:	f90000e0 	str	x0, [x7]
+ 134:	f9403968 	ldr	x8, [x11, #112]
+ 138:	f9403c47 	ldr	x7, [x2, #120]
+ 13c:	f94000e7 	ldr	x7, [x7]
+ 140:	8b0900e7 	add	x7, x7, x9
+ 144:	f90000e0 	str	x0, [x7]
+ 148:	f9403d68 	ldr	x8, [x11, #120]
+ 14c:	f9404047 	ldr	x7, [x2, #128]
+ 150:	f94000e7 	ldr	x7, [x7]
+ 154:	8b0900e7 	add	x7, x7, x9
+ 158:	f90000e0 	str	x0, [x7]
+ 15c:	f9404168 	ldr	x8, [x11, #128]
+ 160:	f9404447 	ldr	x7, [x2, #136]
+ 164:	f94000e7 	ldr	x7, [x7]
+ 168:	8b0900e7 	add	x7, x7, x9
+ 16c:	f90000e0 	str	x0, [x7]
+ 170:	f9404568 	ldr	x8, [x11, #136]
+ 174:	f9404847 	ldr	x7, [x2, #144]
+ 178:	f94000e7 	ldr	x7, [x7]
+ 17c:	8b0900e7 	add	x7, x7, x9
+ 180:	f90000e0 	str	x0, [x7]
+ 184:	f9404968 	ldr	x8, [x11, #144]
+ 188:	f9404c47 	ldr	x7, [x2, #152]
+ 18c:	f94000e7 	ldr	x7, [x7]
+ 190:	8b0900e7 	add	x7, x7, x9
+ 194:	f90000e0 	str	x0, [x7]
+ 198:	f9404d68 	ldr	x8, [x11, #152]
+ 19c:	f9405047 	ldr	x7, [x2, #160]
+ 1a0:	f94000e7 	ldr	x7, [x7]
+ 1a4:	8b0900e7 	add	x7, x7, x9
+ 1a8:	f90000e0 	str	x0, [x7]
+ 1ac:	f9405168 	ldr	x8, [x11, #160]
+ 1b0:	f9405447 	ldr	x7, [x2, #168]
+ 1b4:	f94000e7 	ldr	x7, [x7]
+ 1b8:	8b0900e7 	add	x7, x7, x9
+ 1bc:	f90000e0 	str	x0, [x7]
+ 1c0:	f9405568 	ldr	x8, [x11, #168]
+ 1c4:	f9405847 	ldr	x7, [x2, #176]
+ 1c8:	f94000e7 	ldr	x7, [x7]
+ 1cc:	8b0900e7 	add	x7, x7, x9
+ 1d0:	f90000e0 	str	x0, [x7]
+ 1d4:	f9405968 	ldr	x8, [x11, #176]
+ 1d8:	f9405c47 	ldr	x7, [x2, #184]
+ 1dc:	f94000e7 	ldr	x7, [x7]
+ 1e0:	8b0900e7 	add	x7, x7, x9
+ 1e4:	f90000e0 	str	x0, [x7]
+ 1e8:	f9405d68 	ldr	x8, [x11, #184]
+ 1ec:	f9406047 	ldr	x7, [x2, #192]
+ 1f0:	f94000e7 	ldr	x7, [x7]
+ 1f4:	8b0900e7 	add	x7, x7, x9
+ 1f8:	f90000e0 	str	x0, [x7]
+ 1fc:	f9406168 	ldr	x8, [x11, #192]
+ 200:	f9406447 	ldr	x7, [x2, #200]
+ 204:	f94000e7 	ldr	x7, [x7]
+ 208:	8b0900e7 	add	x7, x7, x9
+ 20c:	f90000e0 	str	x0, [x7]
+ 210:	f9406568 	ldr	x8, [x11, #200]
+ 214:	f9406847 	ldr	x7, [x2, #208]
+ 218:	f94000e7 	ldr	x7, [x7]
+ 21c:	8b0900e7 	add	x7, x7, x9
+ 220:	f90000e0 	str	x0, [x7]
+ 224:	f9406968 	ldr	x8, [x11, #208]
+ 228:	f9406c47 	ldr	x7, [x2, #216]
+ 22c:	f94000e7 	ldr	x7, [x7]
+ 230:	8b0900e7 	add	x7, x7, x9
+ 234:	f90000e0 	str	x0, [x7]
+ 238:	f9406d68 	ldr	x8, [x11, #216]
+ 23c:	f9407047 	ldr	x7, [x2, #224]
+ 240:	f94000e7 	ldr	x7, [x7]
+ 244:	8b0900e7 	add	x7, x7, x9
+ 248:	f90000e0 	str	x0, [x7]
+ 24c:	f9407168 	ldr	x8, [x11, #224]
+ 250:	f9407447 	ldr	x7, [x2, #232]
+ 254:	f94000e7 	ldr	x7, [x7]
+ 258:	8b0900e7 	add	x7, x7, x9
+ 25c:	f90000e0 	str	x0, [x7]
+ 260:	f9407568 	ldr	x8, [x11, #232]
+ 264:	f9407847 	ldr	x7, [x2, #240]
+ 268:	f94000e7 	ldr	x7, [x7]
+ 26c:	8b0900e7 	add	x7, x7, x9
+ 270:	f90000e0 	str	x0, [x7]
+ 274:	f9407968 	ldr	x8, [x11, #240]
+ 278:	f9407c47 	ldr	x7, [x2, #248]
+ 27c:	f94000e7 	ldr	x7, [x7]
+ 280:	8b0900e7 	add	x7, x7, x9
+ 284:	f90000e0 	str	x0, [x7]
+ 288:	f9407d68 	ldr	x8, [x11, #248]
+ 28c:	d280200c 	mov	x12, #0x100                 	// #256
+ 290:	8b0c0129 	add	x9, x9, x12
+ 294:	8a0a0129 	and	x9, x9, x10
+ 298:	8b09002b 	add	x11, x1, x9
+ 29c:	f1000400 	subs	x0, x0, #0x1
+ 2a0:	54ffeb61 	b.ne	0xc  // b.any
+ 2a4:	aa0803e0 	mov	x0, x8
+ 2a8:	d65f03c0 	ret

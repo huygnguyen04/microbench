@@ -1,0 +1,82 @@
+{
+ "dir": "WIN_lq",
+ "desc": "New benchmark (2026-12-09), not in the original suite. Out-of-order window: load queue capacity.",
+ "machine": {
+  "host": "m1linux",
+  "kernel": "7.2.12-402.asahi.fc45.aarch64+16k",
+  "cpus": [
+   7
+  ],
+  "cpu_khz": 2988000,
+  "gcc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)"
+ },
+ "build": "cc -O3 -DMAGIC -I../ -fno-ipa-pure-const bench.c --static --std=c99  -lm -o bench",
+ "reps": 5,
+ "warmup": 0,
+ "tag": "n232",
+ "params": {
+  "MB_N": "232"
+ },
+ "scrub": true,
+ "priming_run": true,
+ "scrub_params": {
+  "cmd": "taskset -c 7 bp_scrub/bp_scrub",
+  "report": "bp_scrub: 4 cycles x (32 random passes x 128 chunks + 8 training passes x 16 chunks) + 0 biased passes = 17301504 conditional branches in 41.28 ms"
+ },
+ "counter_groups": [
+  "0x02,0x8c,0x8d,0xcb",
+  "0x02,0x8c,0xbf"
+ ],
+ "event_names": {
+  "0x02": "cycles",
+  "0x8c": "instructions",
+  "0x8d": "branches",
+  "0xcb": "branch_mispredicts",
+  "0xbf": "l1d_load_misses"
+ },
+ "multiplexed": false,
+ "median": {
+  "cycles": 136457,
+  "instructions": 119860,
+  "branches": 264,
+  "branch_mispredicts": 2,
+  "l1d_load_misses": 807
+ },
+ "runs": {
+  "cycles": [
+   135685,
+   186756,
+   133519,
+   136457,
+   145874
+  ],
+  "instructions": [
+   119860,
+   119860,
+   119860,
+   119860,
+   119860
+  ],
+  "branches": [
+   264,
+   264,
+   264,
+   264,
+   264
+  ],
+  "branch_mispredicts": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "l1d_load_misses": [
+   817,
+   807,
+   822,
+   790,
+   792
+  ]
+ }
+}
