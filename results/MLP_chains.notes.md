@@ -25,7 +25,7 @@ cycles per load (= cycles / (1,024 x K)), l1d_load_misses per load (1.00), data_
 
 - **DRAM load latency: 320 cycles** (about 100 ns); **L2 hit: 18.4 cycles**.
 - **At least 16 DRAM misses overlap** at K = 28, and the curve is still falling (24 -> 28 chains: 22.7 -> 20.0), so the core's limit is above what 28 chains can show. Cycles per step of all chains grow with K (320 at K = 1, 560 at K = 28): the memory system slows under load.
-- **L2: about 9 misses in flight**, saturating at **2.0 cycles per load** from K = 16 (one 64-byte line per 2 cycles, 32 bytes per cycle from L2 to L1D).
+- **L2: about 9 misses in flight**, saturating at **2.0 cycles per load** from K = 16 (one L1D miss filled from L2 every 2 cycles, the same ceiling the ML2_BW_*_m1 benchmarks found).
 
 Measured 2026-12-09 on CPU 7 with run_m1.sh (scrub, priming run, medians of 5 runs; default point with all nine counter groups, sweep points with the groups in sweep.txt), after adding the cache-eviction step (the first sweep, without it, gave the same knees and a 4% lower DRAM latency: the last-written part of the buffer was still in L2). **Use cold runs:** a warm-up pass walks the same nodes, which are then in L2, so the .warm.json files are not memory measurements. Full sweep: results/MLP_chains.sweep.md.
 

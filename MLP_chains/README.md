@@ -7,7 +7,7 @@
 **Original description:** New benchmark (2026-12-09), not in the original suite. Memory-level parallelism: outstanding misses.
 
 **Result on the M1** (Apple M1 Firestorm core, CPU 7, medians of 5 runs, branch predictor scrubbed before each run; the sweep is in [results/MLP_chains.sweep.md](../results/MLP_chains.sweep.md), details in [results/MLP_chains.notes.md](../results/MLP_chains.notes.md)):
-- **DRAM latency 320 cycles (~100 ns); L2 hit 18.4 cycles.** At least 16 DRAM misses overlap with 28 chains, and the curve is still falling, so the core's limit is above what 28 registers can show. From L2: about 9 misses in flight, saturating at one 64-byte line per 2 cycles.
+- **DRAM latency 320 cycles (~100 ns); L2 hit 18.4 cycles.** At least 16 DRAM misses overlap with 28 chains, and the curve is still falling, so the core's limit is above what 28 registers can show. From L2: about 9 misses in flight, saturating at one L1D miss filled every 2 cycles (the ML2_BW_*_m1 ceiling).
 - Use cold runs (a warm-up pass leaves the nodes in L2).
 - **Verdict: OK.** All three conditions pass.
 
